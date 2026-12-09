@@ -590,6 +590,7 @@ cv.addEventListener('dblclick',e=>{if(draft&&draft.type==='poly'){e.preventDefau
 $('#polyok').onclick=finishPoly;
 function grab(e){
   if(tool!=='cursor'||drag)return;
+  if(e.target.closest&&e.target.closest('#selbar,#polyok'))return;
   const p=e.touches?e.touches[0]:e,[x,y]=xy(p),h=hit(x,y,!!e.touches||e.pointerType==='touch');
   if(!h){if(sel&&e.type==='pointerdown'){sel=null;updSel()}return}
   e.stopPropagation();if(e.cancelable)e.preventDefault();
