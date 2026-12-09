@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreeChart — графіки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet, precise trading terminal; numbers first, chrome second.
+   IDEA: the trader's screen — one large live chart, a watchlist on the side.
+   PICTURE: the candlestick chart itself, filling most of the first screen.
+   COLOUR and TYPE: night terminal in both themes; teal up, red down, one blue accent; IBM Plex Sans + Mono for figures.
+   LAYOUT: toolbar on top, chart left, watchlist and alerts right; stacks under 900px. */
+:root{color-scheme:dark;--bg:#0d1017;--panel:#141922;--line:#242b38;--ink:#e7eaf0;--mute:#8790a3;--up:#26a69a;--down:#ef5350;--acc:#2962ff;--warn:#ff9800}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;margin-right:6px}
+#sf{display:flex;position:relative;flex:1 1 220px;max-width:340px}
+#res{position:absolute;top:44px;left:0;right:0;max-height:min(60vh,440px);overflow-y:auto;background:#1b2230;border:1px solid var(--line);border-radius:10px;z-index:20;box-shadow:0 12px 32px rgba(0,0,0,.45)}#res[hidden]{display:none}
+.ri{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;align-items:center;gap:8px;padding:0 4px 0 12px;min-height:46px;border-bottom:1px solid var(--line);cursor:pointer}.ri:hover,.ri.act{background:#232c3d}.ri b{font-weight:600}.ri small{color:var(--mute)}.ri .k{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+.st{width:40px;height:40px;border:0;background:none;color:var(--mute);display:grid;place-items:center;border-radius:6px;cursor:pointer}.st.on{color:#f7c948}.st:hover{background:#2a3446}
+.ri .none{padding:14px 0;color:var(--mute)}
+#sf input::placeholder{text-transform:none;color:var(--mute)}
+#sf input{width:100%;height:40px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:16px}
+#sf button{height:40px;padding:0 12px;border:1px solid var(--line);border-left:0;background:var(--line);border-radius:0 8px 8px 0;cursor:pointer}
+.seg{display:flex;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button,.chip{min-height:36px;padding:0 10px;border:0;background:none;color:var(--mute);border-radius:6px;font-weight:500;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff}
+.tfw{position:relative}
+#tfb{height:40px;min-width:64px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;background:var(--acc);color:#fff;border:0;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+#tfm{position:absolute;top:44px;left:0;z-index:20;width:112px;max-height:260px;overflow-y:auto;scroll-snap-type:y mandatory;background:#1b2230;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45)}#tfm[hidden]{display:none}
+#tfm button{display:block;width:100%;height:44px;border:0;background:none;color:var(--ink);font-size:15px;cursor:pointer;scroll-snap-align:start}#tfm button.on{color:#7aa2ff;font-weight:600}#tfm button:hover{background:#232c3d}
+.gear{width:40px;height:40px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:8px;display:grid;place-items:center;cursor:pointer}.gear:hover{color:var(--ink)}
+.status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.status.live .dot{background:var(--up);box-shadow:0 0 0 4px rgba(38,166,154,.2)}
+.status.demo .dot{background:var(--warn)}
+</style>
+<header class="top">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="9" width="5" height="10" rx="1" fill="#26a69a"/><path d="M5.5 5v4M5.5 19v3" stroke="#26a69a" stroke-width="1.6"/><rect x="11" y="5" width="5" height="9" rx="1" fill="#ef5350"/><path d="M13.5 2v3M13.5 14v5" stroke="#ef5350" stroke-width="1.6"/><rect x="19" y="7" width="5" height="12" rx="1" fill="#26a69a"/><path d="M21.5 4v3M21.5 19v4" stroke="#26a69a" stroke-width="1.6"/></svg>FreeChart</div>
+  <form id="sf" autocomplete="off"><input id="q" data-i18n-ph="search" placeholder="Пошук: BTC, EUR/USD…" aria-label="Пошук пари" enterkeyhint="search"><div id="res" hidden></div></form>
+  <div class="tfw"><button id="tfb" data-i18n-t="tfTitle"><span id="tfl">1г</span><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3-3 3 3M3 9l3 3 3-3"/></svg></button><div id="tfm" hidden></div></div>
+  <div class="seg" id="types"><button data-t="candle" data-i18n="candles">Свічки</button><button data-t="line" data-i18n="line">Лінія</button></div>
+  <div class="status" id="st"><span class="dot"></span><span id="stx">Завантаження…</span></div><button class="gear" id="gear" data-i18n-t="settings"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/><circle cx="10" cy="10" r="5.2"/></svg></button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px}
+.area{border-right:1px solid var(--line)}
+.info{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 14px 6px}
+.sym{font-size:20px;font-weight:600}
+.px{font-size:26px}
+.chg.up{color:var(--up)}.chg.down{color:var(--down)}
+.ohlc{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.ohlc b{color:var(--ink);font-weight:500}
+.tools{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px;align-items:center}
+.chip{border:1px solid var(--line);min-height:34px}
+.chip.on{color:var(--ink);border-color:currentColor}
+.chip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+#main,.dt{height:clamp(320px,62vh,640px)}
+.crow{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line)}
+.dt{display:flex;flex-direction:column;gap:2px;padding:4px 3px;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);scrollbar-width:none}
+.dt button{flex:none;width:38px;height:38px;border:0;background:none;color:var(--mute);border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.dt button:hover{color:var(--ink);background:#1b2230}.dt button.on{background:#1f2a44;color:#7aa2ff}
+.dt hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
+#mw{position:relative}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none;z-index:3}
+#selbar,#polyok{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:6px;align-items:center;padding:5px 6px;background:#1b2230;border:1px solid var(--line);border-radius:8px}
+#selbar[hidden],#polyok[hidden]{display:none}
+#sw{display:flex;gap:4px}#sw button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer}#sw button.on{border-color:#fff}
+#seldel,#polyok{height:32px;padding:0 10px;border:0;border-radius:6px;background:#3a2226;color:#ffb4b4;font-size:13px;cursor:pointer}
+#polyok{background:var(--acc);color:#fff;padding:0 14px;height:40px}
+#sub{height:150px;border-top:1px solid var(--line);margin-left:44px}
+#sub[hidden]{display:none}
+.note{margin:10px 14px 16px;padding:10px 12px;border:1px solid #4a3a1a;background:#1d1708;border-radius:8px;font-size:13px;color:#e8cf9b}
+.note[hidden]{display:none}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.area{border-right:0}.status{margin-left:0}}
+@media(max-width:600px){#sf{max-width:none;order:5;flex-basis:100%}.px{font-size:22px}#main,.dt{height:58vh}}
+</style>
+<div class="wrap">
+<main class="area">
+  <div class="info">
+    <span class="sym" id="sym">BTC/USDT</span><button class="st" id="favb" title="Додати в обране" aria-label="Додати в обране"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+    <span class="px num" id="px">—</span>
+    <span class="chg num" id="chg"></span>
+    <span class="ohlc num" id="ohlc"></span>
+  </div>
+  <div class="tools" id="tools">
+    <button class="chip" data-i="ema20"><i style="background:#f7c948"></i>EMA 20</button>
+    <button class="chip" data-i="ema50"><i style="background:#ab47bc"></i>EMA 50</button>
+    <button class="chip" data-i="sma200"><i style="background:#42a5f5"></i>SMA 200</button>
+    <button class="chip" data-i="bb"><i style="background:#78909c"></i>Bollinger</button>
+    <button class="chip" data-i="vol"><i style="background:#26a69a"></i><span data-i18n="vol">Обсяг</span></button>
+    <span class="sep"></span>
+    <button class="chip" data-sub="rsi">RSI</button>
+    <button class="chip" data-sub="macd">MACD</button>
+    <button class="chip" data-sub="none" data-i18n="nopanel">Без панелі</button>
+  </div>
+  <div class="crow">
+    <nav class="dt" id="dt" aria-label="Інструменти малювання"><button data-tool="cursor" data-i18n-t="cursor"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l11 6.2-5 1.3L8.6 16z"/></svg></button><button data-tool="trend" data-i18n-t="trend"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15L15 5"/><circle cx="4" cy="16" r="1.6"/><circle cx="16" cy="4" r="1.6"/></svg></button><button data-tool="hline" data-i18n-t="hline"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h16"/><circle cx="10" cy="10" r="1.6"/></svg></button><button data-tool="pen" data-i18n-t="pen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15c2.5-5 4.5 1 7-3.5S14 5 17 4"/></svg></button><button data-tool="poly" data-i18n-t="poly"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15l5-9 4 6 5-8"/><circle cx="8" cy="6" r="1.3"/><circle cx="12" cy="12" r="1.3"/></svg></button><button data-tool="rect" data-i18n-t="rect"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="13" height="10" rx="1"/></svg></button><button data-tool="fib" data-i18n-t="fib"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h14M3 8h14M3 11.5h14M3 16h14" /><path d="M4 16L16 4" stroke-dasharray="2 2"/></svg></button><button data-tool="long" data-i18n-t="long"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="8" rx="1" fill="#26a69a" opacity=".85"/><rect x="3" y="11" width="14" height="5" rx="1" fill="#ef5350" opacity=".85"/></svg></button><button data-tool="short" data-i18n-t="short"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="5" rx="1" fill="#ef5350" opacity=".85"/><rect x="3" y="9" width="14" height="8" rx="1" fill="#26a69a" opacity=".85"/></svg></button><hr><button id="mag" data-i18n-t="magnet"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M5 3v7a5 5 0 0010 0V3'/><path d='M5 3h3v7a2 2 0 004 0V3h3'/><path d='M5 6h3M12 6h3'/></svg></button><button id="undo" data-i18n-t="undo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M8 4L5 7l3 3'/><path d='M5 7h7a4 4 0 010 8H8'/></svg></button><button id="wipe" data-i18n-t="trash"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10'/></svg></button></nav>
+    <div id="mw"><div id="main"></div><canvas id="ov"></canvas>
+      <div id="selbar" hidden><span id="sw"></span><button id="seldel" data-i18n="del">Видалити</button></div>
+      <button id="polyok" hidden data-i18n="polyok">Завершити ламану</button>
+    </div>
+  </div>
+  <div id="sub"></div>
+  <p class="note" id="note" hidden data-i18n="note"></p>
+</main>
+
+<style>
+.side{background:var(--panel)}
+.side h2{font-size:13px;font-weight:600;color:var(--mute);margin:0;padding:14px 14px 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 34px;gap:10px;align-items:center;width:100%;min-height:46px;padding:6px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.row:hover,.row.on{background:#1b2230}
+.row .s b{font-weight:600}.row .s small{color:var(--mute)}
+.row .p{font-size:13px;text-align:right}
+.row .c{font-size:12px;width:62px;text-align:right}
+.x{color:var(--mute);padding:4px 6px;border-radius:4px}.x:hover{color:var(--down)}
+.al{padding:0 14px 16px}
+.al form{display:flex;gap:6px}
+.al a{color:#7aa2ff}
+#fxhint{border-bottom:1px solid var(--line)}#fxhint form{margin:8px 0}#fxhint[hidden]{display:none}
+.al input{flex:1;height:40px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:16px}
+.al form button{height:40px;padding:0 12px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:500;cursor:pointer}
+.al ul{list-style:none;margin:10px 0 0;padding:0;font-size:13px}
+.al li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.al li.hit{color:var(--mute);text-decoration:line-through}
+.al p{font-size:12px;color:var(--mute);margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:#1f2633;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;transition:.25s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<aside class="side">
+  <h2 data-i18n="fav">Обране</h2>
+  <div id="list"></div>
+  <h2 data-i18n="fxTitle">Форекс у реальному часі</h2>
+  <div class="al" id="fxhint">
+    <p data-i18n="fxText"></p>
+    <form id="kf"><input id="key" type="password" data-i18n-ph="keyPh" autocomplete="off"><button data-i18n="save">Зберегти</button></form>
+    <p><a href="https://twelvedata.com/register" data-i18n="getKey">Отримати безкоштовний ключ</a> <span data-i18n="keyLocal"></span></p>
+  </div>
+  <h2 data-i18n="alerts">Цінові алерти</h2>
+  <div class="al">
+    <form id="af"><input id="ap" inputmode="decimal" data-i18n-ph="alertPh"><button data-i18n="add">Додати</button></form>
+    <ul id="alist"></ul>
+    <p data-i18n="alertNote"></p>
+  </div>
+</aside>
+</div>
+<div id="toast" role="status"></div>
+<style>
+#set{position:fixed;inset:0;background:rgba(5,8,12,.6);display:grid;place-items:center;z-index:30;padding:16px}#set[hidden]{display:none}
+.sp{width:min(420px,100%);max-height:90vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.sp h3{margin:0 0 14px;font-size:19px}.sp h4{margin:16px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+#langs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#langs button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;text-align:left;padding:0 12px}
+#langs button.on{border-color:var(--acc);background:#1f2a44}
+.sp p{margin:0;font-size:14px;color:var(--mute)}.sp a{color:#7aa2ff}
+#setx{margin-top:18px;width:100%;height:44px;border:0;border-radius:8px;background:var(--line);cursor:pointer;font-weight:500}
+</style>
+<div id="set" hidden role="dialog" aria-modal="true" aria-labelledby="seth"><div class="sp">
+  <h3 id="seth" data-i18n="settings">Налаштування</h3>
+  <h4 data-i18n="lang">Мова</h4><div id="langs"></div>
+  <h4 data-i18n="support">Підтримка</h4><div id="sup"></div>
+  <button id="setx" data-i18n="close">Закрити</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const LANGS=[['uk','Українська','uk-UA'],['en','English','en-US'],['ru','Русский','ru-RU'],['pl','Polski','pl-PL'],['de','Deutsch','de-DE'],['es','Español','es-ES'],['fr','Français','fr-FR'],['pt','Português','pt-PT'],['tr','Türkçe','tr-TR'],['zh','中文','zh-CN']];
+const L={
+search:['Пошук: BTC, EUR/USD…','Search: BTC, EUR/USD…','Поиск: BTC, EUR/USD…','Szukaj: BTC, EUR/USD…','Suche: BTC, EUR/USD…','Buscar: BTC, EUR/USD…','Rechercher : BTC, EUR/USD…','Pesquisar: BTC, EUR/USD…','Ara: BTC, EUR/USD…','搜索：BTC、EUR/USD…'],
+candles:['Свічки','Candles','Свечи','Świece','Kerzen','Velas','Bougies','Velas','Mumlar','K线'],
+line:['Лінія','Line','Линия','Linia','Linie','Línea','Ligne','Linha','Çizgi','折线'],
+loading:['Завантаження…','Loading…','Загрузка…','Ładowanie…','Laden…','Cargando…','Chargement…','A carregar…','Yükleniyor…','加载中…'],
+demo:['Демо-дані','Demo data','Демо-данные','Dane demo','Demodaten','Datos demo','Données démo','Dados demo','Demo veriler','演示数据'],
+live:['Онлайн · Binance','Live · Binance','Онлайн · Binance','Na żywo · Binance','Live · Binance','En vivo · Binance','En direct · Binance','Ao vivo · Binance','Canlı · Binance','实时 · Binance'],
+fxTd:['Форекс · Twelve Data','Forex · Twelve Data','Форекс · Twelve Data','Forex · Twelve Data','Forex · Twelve Data','Forex · Twelve Data','Forex · Twelve Data','Forex · Twelve Data','Forex · Twelve Data','外汇 · Twelve Data'],
+fxEcb:['Форекс · курси ЄЦБ, щоденно','Forex · ECB rates, daily','Форекс · курсы ЕЦБ, ежедневно','Forex · kursy EBC, dzienne','Forex · EZB-Kurse, täglich','Forex · tipos del BCE, diarios','Forex · taux BCE, quotidiens','Forex · taxas do BCE, diárias','Forex · ECB kurları, günlük','外汇 · 欧洲央行汇率（每日）'],
+o:['Відкр','O','Откр','O','O','O','O','O','A','开'],h:['Макс','H','Макс','H','H','H','H','H','Y','高'],l:['Мін','L','Мин','L','L','L','L','L','D','低'],c:['Закр','C','Закр','C','C','C','C','C','K','收'],
+vol:['Обсяг','Volume','Объём','Wolumen','Volumen','Volumen','Volume','Volume','Hacim','成交量'],
+nopanel:['Без панелі','No panel','Без панели','Bez panelu','Kein Panel','Sin panel','Sans panneau','Sem painel','Panel yok','无副图'],
+cursor:['Курсор','Cursor','Курсор','Kursor','Cursor','Cursor','Curseur','Cursor','İmleç','光标'],
+trend:['Трендова лінія','Trend line','Трендовая линия','Linia trendu','Trendlinie','Línea de tendencia','Ligne de tendance','Linha de tendência','Trend çizgisi','趋势线'],
+hline:['Горизонтальна лінія','Horizontal line','Горизонтальная линия','Linia pozioma','Horizontale Linie','Línea horizontal','Ligne horizontale','Linha horizontal','Yatay çizgi','水平线'],
+pen:['Фломастер','Brush','Фломастер','Pędzel','Pinsel','Pincel','Pinceau','Pincel','Fırça','画笔'],
+poly:['Ламана','Polyline','Ломаная','Łamana','Polylinie','Polilínea','Polyligne','Polilinha','Çoklu çizgi','折线段'],
+rect:['Прямокутник','Rectangle','Прямоугольник','Prostokąt','Rechteck','Rectángulo','Rectangle','Retângulo','Dikdörtgen','矩形'],
+fib:['Фібоначчі','Fibonacci','Фибоначчи','Fibonacci','Fibonacci','Fibonacci','Fibonacci','Fibonacci','Fibonacci','斐波那契'],
+long:['Лонг-позиція','Long position','Лонг-позиция','Pozycja długa','Long-Position','Posición larga','Position longue','Posição comprada','Long pozisyon','多头仓位'],
+short:['Шорт-позиція','Short position','Шорт-позиция','Pozycja krótka','Short-Position','Posición corta','Position courte','Posição vendida','Short pozisyon','空头仓位'],
+magnet:['Магніт: прилипання до цін свічок','Magnet: snap to candle prices','Магнит: привязка к ценам свечей','Magnes: przyciąganie do cen świec','Magnet: an Kerzenpreisen einrasten','Imán: ajustar a precios de velas','Aimant : coller aux prix des bougies','Íman: ajustar aos preços das velas','Mıknatıs: mum fiyatlarına yapış','磁铁：吸附到K线价格'],
+undo:['Скасувати (Ctrl+Z)','Undo (Ctrl+Z)','Отменить (Ctrl+Z)','Cofnij (Ctrl+Z)','Rückgängig (Ctrl+Z)','Deshacer (Ctrl+Z)','Annuler (Ctrl+Z)','Desfazer (Ctrl+Z)','Geri al (Ctrl+Z)','撤销 (Ctrl+Z)'],
+trash:['Видалити виділене (двічі: усе)','Delete selected (twice: all)','Удалить выделенное (дважды: всё)','Usuń zaznaczone (dwa razy: wszystko)','Auswahl löschen (zweimal: alles)','Borrar selección (dos veces: todo)','Supprimer la sélection (deux fois : tout)','Eliminar seleção (duas vezes: tudo)','Seçileni sil (iki kez: tümü)','删除所选（按两次：全部）'],
+del:['Видалити','Delete','Удалить','Usuń','Löschen','Borrar','Supprimer','Eliminar','Sil','删除'],
+polyok:['Завершити ламану','Finish polyline','Завершить ломаную','Zakończ łamaną','Polylinie beenden','Terminar polilínea','Terminer la polyligne','Concluir polilinha','Çizgiyi bitir','完成折线'],
+note:['Демо-режим: у цьому вікні зовнішні запити заблоковані, тому графік показує згенеровані дані. Відкрий сайт за його власним посиланням, щоб бачити живі ціни.','Demo mode: this preview blocks external requests, so the chart shows generated data. Open the site via its own link to see live prices.','Демо-режим: в этом окне внешние запросы заблокированы, поэтому график показывает сгенерированные данные. Откройте сайт по его собственной ссылке, чтобы видеть живые цены.','Tryb demo: ten podgląd blokuje zewnętrzne zapytania, więc wykres pokazuje wygenerowane dane. Otwórz stronę pod jej własnym adresem, aby zobaczyć ceny na żywo.','Demomodus: Diese Vorschau blockiert externe Anfragen, daher zeigt der Chart generierte Daten. Öffne die Seite über ihren eigenen Link, um Live-Kurse zu sehen.','Modo demo: esta vista previa bloquea las solicitudes externas, así que el gráfico muestra datos generados. Abre el sitio desde su propio enlace para ver precios en vivo.','Mode démo : cet aperçu bloque les requêtes externes, le graphique affiche donc des données générées. Ouvrez le site via son propre lien pour voir les prix en direct.','Modo demo: esta pré-visualização bloqueia pedidos externos, por isso o gráfico mostra dados gerados. Abra o site pelo próprio link para ver preços ao vivo.','Demo modu: bu önizleme dış istekleri engeller, bu yüzden grafik üretilmiş verileri gösterir. Canlı fiyatlar için siteyi kendi bağlantısından açın.','演示模式：此预览会阻止外部请求，因此图表显示的是生成的数据。请通过网站自己的链接打开以查看实时价格。'],
+fav:['Обране','Favorites','Избранное','Ulubione','Favoriten','Favoritos','Favoris','Favoritos','Favoriler','自选'],
+favEmpty:['Знайди пару в пошуку вгорі й натисни зірочку, щоб додати її сюди.','Find a pair in the search above and tap the star to add it here.','Найдите пару в поиске вверху и нажмите звёздочку, чтобы добавить её сюда.','Znajdź parę w wyszukiwarce powyżej i stuknij gwiazdkę, aby ją tu dodać.','Suche oben ein Paar und tippe auf den Stern, um es hier hinzuzufügen.','Busca un par arriba y toca la estrella para añadirlo aquí.','Cherchez une paire ci-dessus et touchez l’étoile pour l’ajouter ici.','Procure um par acima e toque na estrela para o adicionar aqui.','Yukarıdaki aramada bir parite bulun ve buraya eklemek için yıldıza dokunun.','在上方搜索交易对，点击星标即可添加到这里。'],
+favAdd:['Додати в обране','Add to favorites','Добавить в избранное','Dodaj do ulubionych','Zu Favoriten hinzufügen','Añadir a favoritos','Ajouter aux favoris','Adicionar aos favoritos','Favorilere ekle','加入自选'],
+favDel:['Прибрати з обраного','Remove from favorites','Убрать из избранного','Usuń z ulubionych','Aus Favoriten entfernen','Quitar de favoritos','Retirer des favoris','Remover dos favoritos','Favorilerden çıkar','移出自选'],
+crypto:['Крипто','Crypto','Крипто','Krypto','Krypto','Cripto','Crypto','Cripto','Kripto','加密'],
+forex:['Форекс','Forex','Форекс','Forex','Forex','Forex','Forex','Forex','Forex','外汇'],
+nothing:['Нічого не знайдено','Nothing found','Ничего не найдено','Nic nie znaleziono','Nichts gefunden','Sin resultados','Aucun résultat','Nada encontrado','Sonuç yok','未找到结果'],
+fxTitle:['Форекс у реальному часі','Real-time forex','Форекс в реальном времени','Forex w czasie rzeczywistym','Forex in Echtzeit','Forex en tiempo real','Forex en temps réel','Forex em tempo real','Gerçek zamanlı forex','实时外汇'],
+fxText:['Без ключа форекс бере офіційні щоденні курси ЄЦБ. З безкоштовним ключем Twelve Data з’являються свічки від 1 хв і пари з гривнею.','Without a key, forex uses official daily ECB rates. A free Twelve Data key adds 1-minute candles and more currencies.','Без ключа форекс использует официальные ежедневные курсы ЕЦБ. С бесплатным ключом Twelve Data появляются свечи от 1 мин и больше валют.','Bez klucza forex korzysta z oficjalnych dziennych kursów EBC. Darmowy klucz Twelve Data dodaje świece 1-minutowe i więcej walut.','Ohne Schlüssel nutzt Forex die offiziellen täglichen EZB-Kurse. Ein kostenloser Twelve-Data-Schlüssel bringt 1-Minuten-Kerzen und mehr Währungen.','Sin clave, el forex usa los tipos diarios oficiales del BCE. Una clave gratuita de Twelve Data añade velas de 1 minuto y más divisas.','Sans clé, le forex utilise les taux quotidiens officiels de la BCE. Une clé Twelve Data gratuite ajoute des bougies d’1 minute et plus de devises.','Sem chave, o forex usa as taxas diárias oficiais do BCE. Uma chave gratuita da Twelve Data acrescenta velas de 1 minuto e mais moedas.','Anahtar olmadan forex, ECB’nin resmi günlük kurlarını kullanır. Ücretsiz Twelve Data anahtarı 1 dakikalık mumlar ve daha fazla para birimi ekler.','没有密钥时，外汇使用欧洲央行每日官方汇率。免费的 Twelve Data 密钥可提供1分钟K线和更多货币。'],
+keyPh:['Ключ Twelve Data','Twelve Data key','Ключ Twelve Data','Klucz Twelve Data','Twelve-Data-Schlüssel','Clave de Twelve Data','Clé Twelve Data','Chave Twelve Data','Twelve Data anahtarı','Twelve Data 密钥'],
+save:['Зберегти','Save','Сохранить','Zapisz','Speichern','Guardar','Enregistrer','Guardar','Kaydet','保存'],
+getKey:['Отримати безкоштовний ключ','Get a free key','Получить бесплатный ключ','Zdobądź darmowy klucz','Kostenlosen Schlüssel holen','Obtener clave gratis','Obtenir une clé gratuite','Obter chave grátis','Ücretsiz anahtar al','获取免费密钥'],
+keyLocal:['· ключ зберігається лише у твоєму браузері','· the key stays only in your browser','· ключ хранится только в вашем браузере','· klucz zostaje tylko w Twojej przeglądarce','· der Schlüssel bleibt nur in deinem Browser','· la clave solo se guarda en tu navegador','· la clé reste uniquement dans votre navigateur','· a chave fica apenas no seu navegador','· anahtar yalnızca tarayıcınızda saklanır','· 密钥仅保存在你的浏览器中'],
+alerts:['Цінові алерти','Price alerts','Ценовые алерты','Alerty cenowe','Preisalarme','Alertas de precio','Alertes de prix','Alertas de preço','Fiyat alarmları','价格提醒'],
+alertPh:['Ціна для поточної пари','Price for current pair','Цена для текущей пары','Cena dla bieżącej pary','Preis für aktuelles Paar','Precio del par actual','Prix pour la paire actuelle','Preço do par atual','Mevcut parite fiyatı','当前交易对价格'],
+add:['Додати','Add','Добавить','Dodaj','Hinzufügen','Añadir','Ajouter','Adicionar','Ekle','添加'],
+noAlerts:['Алертів ще немає','No alerts yet','Алертов пока нет','Brak alertów','Noch keine Alarme','Aún no hay alertas','Aucune alerte','Ainda sem alertas','Henüz alarm yok','暂无提醒'],
+alertNote:['Алерт спрацьовує, коли ціна перетинає рівень, поки сторінка відкрита.','An alert fires when the price crosses the level while the page is open.','Алерт срабатывает, когда цена пересекает уровень, пока страница открыта.','Alert uruchamia się, gdy cena przetnie poziom, póki strona jest otwarta.','Ein Alarm löst aus, wenn der Kurs das Niveau kreuzt, solange die Seite offen ist.','La alerta salta cuando el precio cruza el nivel mientras la página está abierta.','L’alerte se déclenche quand le prix franchit le niveau, tant que la page est ouverte.','O alerta dispara quando o preço cruza o nível enquanto a página está aberta.','Sayfa açıkken fiyat seviyeyi geçtiğinde alarm çalışır.','页面打开时，价格穿过该水平即触发提醒。'],
+hTrend:['Трендова лінія: дві точки','Trend line: two points','Трендовая линия: две точки','Linia trendu: dwa punkty','Trendlinie: zwei Punkte','Línea de tendencia: dos puntos','Ligne de tendance : deux points','Linha de tendência: dois pontos','Trend çizgisi: iki nokta','趋势线：点击两个点'],
+hHline:['Натисни на рівень ціни','Tap a price level','Нажмите на уровень цены','Stuknij poziom ceny','Tippe auf ein Preisniveau','Toca un nivel de precio','Touchez un niveau de prix','Toque num nível de preço','Bir fiyat seviyesine dokunun','点击一个价格位置'],
+hPen:['Затисни й малюй','Press and draw','Зажмите и рисуйте','Przytrzymaj i rysuj','Gedrückt halten und zeichnen','Mantén pulsado y dibuja','Appuyez et dessinez','Pressione e desenhe','Basılı tutup çizin','按住并绘制'],
+hPoly:['Натискай точки, двічі — завершити','Tap points, double-tap to finish','Нажимайте точки, дважды — завершить','Stukaj punkty, dwukrotnie — zakończ','Punkte tippen, doppelt tippen zum Beenden','Toca puntos, doble toque para terminar','Touchez des points, double-touchez pour finir','Toque nos pontos, duplo toque para concluir','Noktalara dokunun, bitirmek için çift dokunun','依次点击各点，双击完成'],
+hRect:['Прямокутник: два протилежні кути','Rectangle: two opposite corners','Прямоугольник: два противоположных угла','Prostokąt: dwa przeciwległe rogi','Rechteck: zwei gegenüberliegende Ecken','Rectángulo: dos esquinas opuestas','Rectangle : deux coins opposés','Retângulo: dois cantos opostos','Dikdörtgen: iki karşı köşe','矩形：点击两个对角'],
+hFib:['Фібоначчі: від початку руху до кінця','Fibonacci: from the start of the move to its end','Фибоначчи: от начала движения до конца','Fibonacci: od początku ruchu do końca','Fibonacci: vom Anfang der Bewegung bis zum Ende','Fibonacci: del inicio del movimiento al final','Fibonacci : du début du mouvement à sa fin','Fibonacci: do início do movimento ao fim','Fibonacci: hareketin başından sonuna','斐波那契：从走势起点到终点'],
+hPos:['Натисни точку входу, потім тягни ціль і стоп','Tap the entry, then drag target and stop','Нажмите точку входа, затем тяните цель и стоп','Stuknij wejście, potem przeciągnij cel i stop','Einstieg tippen, dann Ziel und Stopp ziehen','Toca la entrada y arrastra objetivo y stop','Touchez l’entrée, puis tirez objectif et stop','Toque na entrada e arraste alvo e stop','Girişe dokunun, sonra hedef ve stopu sürükleyin','点击入场点，再拖动止盈和止损'],
+enterPrice:['Введи ціну числом','Enter a numeric price','Введите цену числом','Wpisz cenę liczbą','Preis als Zahl eingeben','Introduce un precio numérico','Saisissez un prix numérique','Introduza um preço numérico','Sayısal bir fiyat girin','请输入数字价格'],
+alertAdded:['Алерт додано: {x}','Alert added: {x}','Алерт добавлен: {x}','Dodano alert: {x}','Alarm hinzugefügt: {x}','Alerta añadida: {x}','Alerte ajoutée : {x}','Alerta adicionado: {x}','Alarm eklendi: {x}','已添加提醒：{x}'],
+crossed:['{s} перетнув {x}','{s} crossed {x}','{s} пересёк {x}','{s} przeciął {x}','{s} hat {x} gekreuzt','{s} cruzó {x}','{s} a franchi {x}','{s} cruzou {x}','{s} {x} seviyesini geçti','{s} 穿过 {x}'],
+notFound:['Пару {s} не знайдено на Binance','Pair {s} not found on Binance','Пара {s} не найдена на Binance','Nie znaleziono pary {s} na Binance','Paar {s} auf Binance nicht gefunden','Par {s} no encontrado en Binance','Paire {s} introuvable sur Binance','Par {s} não encontrado na Binance','{s} paritesi Binance’te bulunamadı','在 Binance 上未找到 {s}'],
+needKey:['{s}: ця пара працює лише з ключем Twelve Data','{s}: this pair needs a Twelve Data key','{s}: эта пара работает только с ключом Twelve Data','{s}: ta para wymaga klucza Twelve Data','{s}: dieses Paar braucht einen Twelve-Data-Schlüssel','{s}: este par requiere una clave de Twelve Data','{s} : cette paire nécessite une clé Twelve Data','{s}: este par precisa de chave Twelve Data','{s}: bu parite için Twelve Data anahtarı gerekir','{s}：此交易对需要 Twelve Data 密钥'],
+dailyOnly:['Без ключа форекс має лише денні й тижневі свічки','Without a key, forex has only daily and weekly candles','Без ключа у форекса только дневные и недельные свечи','Bez klucza forex ma tylko świece dzienne i tygodniowe','Ohne Schlüssel gibt es für Forex nur Tages- und Wochenkerzen','Sin clave, el forex solo tiene velas diarias y semanales','Sans clé, le forex n’a que des bougies journalières et hebdomadaires','Sem chave, o forex só tem velas diárias e semanais','Anahtar olmadan forex yalnızca günlük ve haftalık mumlara sahip','无密钥时外汇仅提供日线和周线'],
+loadFail:['Не вдалося завантажити {s}','Could not load {s}','Не удалось загрузить {s}','Nie udało się wczytać {s}','{s} konnte nicht geladen werden','No se pudo cargar {s}','Impossible de charger {s}','Não foi possível carregar {s}','{s} yüklenemedi','无法加载 {s}'],
+noData:['Немає даних для {s}','No data for {s}','Нет данных для {s}','Brak danych dla {s}','Keine Daten für {s}','Sin datos para {s}','Aucune donnée pour {s}','Sem dados para {s}','{s} için veri yok','{s} 暂无数据'],
+tdErr:['помилка запиту','request error','ошибка запроса','błąd zapytania','Anfragefehler','error de solicitud','erreur de requête','erro de pedido','istek hatası','请求错误'],
+keySaved:['Ключ збережено: форекс тепер з хвилинними свічками','Key saved: forex now has minute candles','Ключ сохранён: форекс теперь с минутными свечами','Klucz zapisany: forex ma teraz świece minutowe','Schlüssel gespeichert: Forex jetzt mit Minutenkerzen','Clave guardada: el forex ya tiene velas de minutos','Clé enregistrée : le forex a maintenant des bougies minute','Chave guardada: o forex agora tem velas de minuto','Anahtar kaydedildi: forex artık dakikalık mumlarla','密钥已保存：外汇现已支持分钟K线'],
+keyRemoved:['Ключ видалено: форекс за курсами ЄЦБ','Key removed: forex uses ECB rates','Ключ удалён: форекс по курсам ЕЦБ','Klucz usunięty: forex według kursów EBC','Schlüssel entfernt: Forex nach EZB-Kursen','Clave eliminada: forex con tipos del BCE','Clé supprimée : forex aux taux BCE','Chave removida: forex com taxas do BCE','Anahtar silindi: forex ECB kurlarıyla','密钥已删除：外汇改用欧洲央行汇率'],
+nothingUndo:['Немає що скасувати','Nothing to undo','Нечего отменять','Nie ma czego cofnąć','Nichts rückgängig zu machen','Nada que deshacer','Rien à annuler','Nada para desfazer','Geri alınacak bir şey yok','没有可撤销的操作'],
+drawDel:['Малюнок видалено','Drawing deleted','Рисунок удалён','Rysunek usunięty','Zeichnung gelöscht','Dibujo borrado','Dessin supprimé','Desenho eliminado','Çizim silindi','已删除绘图'],
+selFirst:['Спершу виділи малюнок, щоб його видалити','Select a drawing first to delete it','Сначала выделите рисунок, чтобы удалить его','Najpierw zaznacz rysunek, aby go usunąć','Wähle zuerst eine Zeichnung zum Löschen','Primero selecciona un dibujo para borrarlo','Sélectionnez d’abord un dessin à supprimer','Primeiro selecione um desenho para eliminar','Silmek için önce bir çizim seçin','请先选中要删除的绘图'],
+wipeConfirm:['Нічого не виділено. Натисни ще раз, щоб видалити ВСІ малюнки на {s}','Nothing selected. Tap again to delete ALL drawings on {s}','Ничего не выделено. Нажмите ещё раз, чтобы удалить ВСЕ рисунки на {s}','Nic nie zaznaczono. Stuknij ponownie, aby usunąć WSZYSTKIE rysunki na {s}','Nichts ausgewählt. Erneut tippen, um ALLE Zeichnungen auf {s} zu löschen','Nada seleccionado. Toca otra vez para borrar TODOS los dibujos de {s}','Rien de sélectionné. Touchez encore pour supprimer TOUS les dessins de {s}','Nada selecionado. Toque novamente para eliminar TODOS os desenhos de {s}','Hiçbir şey seçilmedi. {s} üzerindeki TÜM çizimleri silmek için tekrar dokunun','未选中任何绘图。再按一次将删除 {s} 上的全部绘图'],
+wiped:['Малюнки видалено','Drawings deleted','Рисунки удалены','Rysunki usunięte','Zeichnungen gelöscht','Dibujos borrados','Dessins supprimés','Desenhos eliminados','Çizimler silindi','已删除全部绘图'],
+magOn:['Магніт увімкнено: точки прилипають до цін свічок','Magnet on: points snap to candle prices','Магнит включён: точки липнут к ценам свечей','Magnes włączony: punkty przyciągają się do cen świec','Magnet an: Punkte rasten an Kerzenpreisen ein','Imán activado: los puntos se ajustan a los precios','Aimant activé : les points collent aux prix','Íman ligado: os pontos ajustam-se aos preços','Mıknatıs açık: noktalar mum fiyatlarına yapışır','磁铁已开启：点位吸附到K线价格'],
+magOff:['Магніт вимкнено','Magnet off','Магнит выключен','Magnes wyłączony','Magnet aus','Imán desactivado','Aimant désactivé','Íman desligado','Mıknatıs kapalı','磁铁已关闭'],
+target:['Ціль','Target','Цель','Cel','Ziel','Objetivo','Objectif','Alvo','Hedef','止盈'],
+stop:['Стоп','Stop','Стоп','Stop','Stopp','Stop','Stop','Stop','Stop','止损'],
+longW:['Лонг','Long','Лонг','Long','Long','Largo','Long','Compra','Long','多头'],
+shortW:['Шорт','Short','Шорт','Short','Short','Corto','Short','Venda','Short','空头'],
+alertW:['алерт','alert','алерт','alert','Alarm','alerta','alerte','alerta','alarm','提醒'],
+color:['Колір','Color','Цвет','Kolor','Farbe','Color','Couleur','Cor','Renk','颜色'],
+tfTitle:['Таймфрейм: прокрути або натисни','Timeframe: scroll or tap','Таймфрейм: прокрутите или нажмите','Interwał: przewiń lub stuknij','Zeitrahmen: scrollen oder tippen','Temporalidad: desliza o toca','Unité de temps : faites défiler ou touchez','Intervalo: deslize ou toque','Zaman dilimi: kaydırın veya dokunun','周期：滚动或点击'],
+settings:['Налаштування','Settings','Настройки','Ustawienia','Einstellungen','Ajustes','Paramètres','Definições','Ayarlar','设置'],
+lang:['Мова','Language','Язык','Język','Sprache','Idioma','Langue','Idioma','Dil','语言'],
+support:['Підтримка','Support','Поддержка','Wsparcie','Support','Soporte','Assistance','Suporte','Destek','支持'],
+supportText:['Знайшли помилку або маєте ідею? Напишіть нам:','Found a bug or have an idea? Write to us:','Нашли ошибку или есть идея? Напишите нам:','Znalazłeś błąd lub masz pomysł? Napisz do nas:','Fehler gefunden oder eine Idee? Schreib uns:','¿Encontraste un error o tienes una idea? Escríbenos:','Un bug ou une idée ? Écrivez-nous :','Encontrou um erro ou tem uma ideia? Escreva-nos:','Hata mı buldunuz ya da fikriniz mi var? Bize yazın:','发现错误或有建议？请联系我们：'],
+supportSoon:['Контакти підтримки з’являться найближчим часом.','Support contacts are coming soon.','Контакты поддержки появятся в ближайшее время.','Kontakty wsparcia pojawią się wkrótce.','Support-Kontakte folgen in Kürze.','Los contactos de soporte llegarán pronto.','Les contacts d’assistance arrivent bientôt.','Os contactos de suporte chegam em breve.','Destek iletişim bilgileri yakında eklenecek.','支持联系方式即将上线。'],
+close:['Закрити','Close','Закрыть','Zamknij','Schließen','Cerrar','Fermer','Fechar','Kapat','关闭'],
+tfu:[['хв','г','д','т'],['m','h','D','W'],['м','ч','д','н'],['m','h','D','T'],['m','h','T','W'],['m','h','D','S'],['m','h','J','S'],['m','h','D','S'],['dk','s','G','H'],['分','时','日','周']]
+};
+
+let LI=0;
+const tx=(k,v={})=>{const a=L[k];const s=a?(a[LI]??a[1]):k;return typeof s==='string'?s.replace(/\{(\w+)\}/g,(_,n)=>v[n]??''):s};
+const SUPPORT={telegram:'',email:''};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TF={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400,'1w':604800};
+const BASE={BTCUSDT:97000,ETHUSDT:3600,SOLUSDT:210,BNBUSDT:690,XRPUSDT:2.3,DOGEUSDT:.38,ADAUSDT:1,EURUSDT:1.05,
+  'EUR/USD':1.05,'GBP/USD':1.27,'USD/JPY':150,'USD/CHF':.88,'AUD/USD':.65,'USD/CAD':1.4,'EUR/GBP':.83,'USD/PLN':4,'USD/UAH':41.5,'EUR/UAH':43.6};
+const ECB=new Set('AUD BGN BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR'.split(' '));
+const FIAT=new Set([...ECB,'UAH','KZT','GEL','MDL','RUB','AED','SAR']);
+const isFx=s=>s.includes('/');
+const FXC='EUR USD GBP JPY CHF AUD CAD NZD PLN UAH CZK HUF SEK NOK TRY CNY'.split(' ');
+const FX_ALL=[];FXC.forEach(a=>FXC.forEach(b=>{if(a!==b)FX_ALL.push(a+'/'+b)}));
+let CRYPTO='BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT ADAUSDT TRXUSDT TONUSDT AVAXUSDT LINKUSDT DOTUSDT LTCUSDT SHIBUSDT PEPEUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT UNIUSDT ATOMUSDT ETCUSDT XLMUSDT FILUSDT ETHBTC BTCEUR ETHEUR'.split(' ');
+const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day','1w':'1week'};
+let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true},sub:'rsi',tab:'crypto',tdKey:'',
+  list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
+  fxList:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','EUR/GBP','USD/PLN','USD/UAH','EUR/UAH']};
+try{const s=JSON.parse(localStorage.getItem('freechart')||'{}');S={...S,...s,ind:{...S.ind,...(s.ind||{})}}}catch(e){}
+{const nl=(navigator.language||'uk').slice(0,2);if(!S.lang)S.lang=LANGS.some(l=>l[0]===nl)?nl:'uk';LI=Math.max(0,LANGS.findIndex(l=>l[0]===S.lang))}
+if(!Array.isArray(S.fav))S.fav=[...S.list,...S.fxList.slice(0,6)];
+const save=()=>{try{localStorage.setItem('freechart',JSON.stringify(S))}catch(e){}};
+
+let LIVE=true,fxT=null,fxAt=0,bars=[],ws=null,demoT=null,listT=null,key='',lastPrice=null,rq=0,drawMode=false,demoN=0,prec=2;
+let lines=[],alerts=[],objs=[],guides=[];
+const W={};
+
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),4000)};
+const fmt=(p,d=prec)=>p==null?'—':p.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const precOf=(p,s)=>s&&isFx(s)?(p>=20?3:5):p<0.01?7:p<1?5:p<10?4:2;
+const lbl=s=>isFx(s)?s:short(s)[0];
+const short=s=>{if(isFx(s))return s.split('/');const m=s.match(/^(.+?)(USDT|USDC|FDUSD|BTC|ETH|EUR)$/);return m?[m[1],m[2]]:[s,'']};
+
+if(!window.LightweightCharts){$('#stx').textContent='Не вдалося завантажити бібліотеку графіків';throw new Error('lw')}
+const LW=LightweightCharts;
+const base={autoSize:true,layout:{background:{type:'solid',color:'#0d1017'},textColor:'#8790a3',fontFamily:'IBM Plex Sans, sans-serif'},grid:{vertLines:{color:'#1a202b'},horzLines:{color:'#1a202b'}},rightPriceScale:{borderColor:"#242b38",minimumWidth:84},timeScale:{borderColor:'#242b38',timeVisible:true,secondsVisible:false,rightOffset:6},crosshair:{mode:0}};
+const main=LW.createChart($('#main'),base);
+const sub=LW.createChart($('#sub'),base);
+const UP='#26a69a',DN='#ef5350';
+const candle=main.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN});
+const lineS=main.addLineSeries({color:'#2962ff',lineWidth:2});
+const vol=main.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+main.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0}});
+main.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.2}});
+const mk=(c,w=1.5)=>main.addLineSeries({color:c,lineWidth:w,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+const ov={ema20:mk('#f7c948'),ema50:mk('#ab47bc'),sma200:mk('#42a5f5',2),bbU:mk('#78909c',1),bbM:mk('#546e7a',1),bbL:mk('#78909c',1)};
+const sA=sub.addLineSeries({color:'#ab47bc',lineWidth:1.5,priceLineVisible:false});
+const sB=sub.addLineSeries({color:'#f7c948',lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});
+const sH=sub.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
+const anchor=sub.addLineSeries({visible:false,priceLineVisible:false,lastValueVisible:false,autoscaleInfoProvider:()=>null});
+
+let syncing=false;
+const link=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;b.timeScale().setVisibleLogicalRange(r);syncing=false});
+link(main,sub);link(sub,main);
+
+// --- indicators
+const sma=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let s=0;for(let j=i-p+1;j<=i;j++)s+=v[j];return s/p});
+const ema=(v,p)=>{const k=2/(p+1);let e=null,n=0,s=0;return v.map(x=>{if(x==null)return null;if(e==null){s+=x;n++;if(n<p)return null;e=s/p;return e}e=x*k+e*(1-k);return e})};
+const rsi=(v,p=14)=>{let g=0,l=0;return v.map((x,i)=>{if(i===0)return null;const d=x-v[i-1],u=Math.max(d,0),w=Math.max(-d,0);if(i<=p){g+=u/p;l+=w/p;if(i<p)return null}else{g=(g*(p-1)+u)/p;l=(l*(p-1)+w)/p}return l===0?100:100-100/(1+g/l)})};
+const bb=(v,p=20,m=2)=>{const mid=sma(v,p);return mid.map((c,i)=>{if(c==null)return[null,null,null];let s=0;for(let j=i-p+1;j<=i;j++)s+=(v[j]-c)**2;const sd=Math.sqrt(s/p);return[c+m*sd,c,c-m*sd]})};
+const ser=a=>a.map((v,i)=>v==null?null:{time:bars[i].time,value:v}).filter(Boolean);
+const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'rgba(38,166,154,.4)':'rgba(239,83,80,.4)'});
+
+function recalc(){
+  if(!bars.length)return;
+  const c=bars.map(b=>b.close);
+  anchor.setData(bars.map(b=>({time:b.time,value:b.close})));
+  ov.ema20.setData(ser(ema(c,20)));ov.ema50.setData(ser(ema(c,50)));ov.sma200.setData(ser(sma(c,200)));
+  const b=bb(c);ov.bbU.setData(ser(b.map(x=>x[0])));ov.bbM.setData(ser(b.map(x=>x[1])));ov.bbL.setData(ser(b.map(x=>x[2])));
+  guides.forEach(g=>sA.removePriceLine(g));guides=[];
+  if(S.sub==='rsi'){
+    sA.setData(ser(rsi(c)));sB.setData([]);sH.setData([]);
+    guides=[70,30].map(p=>sA.createPriceLine({price:p,color:'#4a5263',lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+  }else if(S.sub==='macd'){
+    const e12=ema(c,12),e26=ema(c,26);
+    const m=e12.map((x,i)=>x==null||e26[i]==null?null:x-e26[i]);
+    const sg=ema(m,9);
+    sA.setData(ser(m));sB.setData(ser(sg));
+    sH.setData(m.map((x,i)=>x==null||sg[i]==null?null:{time:bars[i].time,value:x-sg[i],color:x-sg[i]>=0?'rgba(38,166,154,.6)':'rgba(239,83,80,.6)'}).filter(Boolean));
+  }else{sA.setData([]);sB.setData([]);sH.setData([])}
+}
+
+function applyView(){
+  const cd=S.type==='candle';
+  candle.applyOptions({visible:cd});lineS.applyOptions({visible:!cd});
+  ov.ema20.applyOptions({visible:S.ind.ema20});ov.ema50.applyOptions({visible:S.ind.ema50});ov.sma200.applyOptions({visible:S.ind.sma200});
+  ['bbU','bbM','bbL'].forEach(k=>ov[k].applyOptions({visible:S.ind.bb}));
+  vol.applyOptions({visible:S.ind.vol});
+  $('#sub').hidden=S.sub==='none';
+  document.querySelectorAll('[data-i]').forEach(b=>b.classList.toggle('on',!!S.ind[b.dataset.i]));
+  document.querySelectorAll('[data-sub]').forEach(b=>b.classList.toggle('on',b.dataset.sub===S.sub));
+  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===S.type));
+  updTf();
+  redrawLines();
+}
+
+// --- lines & alerts drawn on the active series
+const act=()=>S.type==='candle'?candle:lineS;
+function redrawLines(){
+  objs.forEach(o=>o.s.removePriceLine(o.l));objs=[];
+  const s=act();
+  lines.forEach(p=>objs.push({s,l:s.createPriceLine({price:p,color:'#2962ff',lineWidth:1,lineStyle:2,axisLabelVisible:true})}));
+  alerts.filter(a=>a.sym===S.sym&&!a.hit).forEach(a=>objs.push({s,l:s.createPriceLine({price:a.price,color:'#ff9800',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:tx('alertW')})}));
+}
+
+
+function renderAlerts(){
+  $('#alist').innerHTML=alerts.map((a,i)=>`<li class="${a.hit?'hit':''}"><span class="num">${esc(lbl(a.sym))} · ${esc(fmt(a.price,precOf(a.price,a.sym)))}</span><button class="chip x" data-a="${i}" aria-label="${tx('del')}">✕</button></li>`).join('')||`<li style="color:var(--mute)">${tx('noAlerts')}</li>`;
+}
+$('#af').onsubmit=e=>{
+  e.preventDefault();
+  const v=parseFloat($('#ap').value.replace(',','.'));
+  if(!(v>0)){toast(tx('enterPrice'));return}
+  alerts.push({sym:S.sym,price:v,hit:false});$('#ap').value='';renderAlerts();redrawLines();
+  toast(tx('alertAdded',{x:lbl(S.sym)+' '+fmt(v,precOf(v,S.sym))}));
+  try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()}catch(err){}
+};
+$('#alist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;alerts.splice(+b.dataset.a,1);renderAlerts();redrawLines()};
+function checkAlerts(p){
+  if(lastPrice!=null)alerts.forEach(a=>{
+    if(a.sym!==S.sym||a.hit)return;
+    if((lastPrice<a.price&&p>=a.price)||(lastPrice>a.price&&p<=a.price)){
+      a.hit=true;const t=tx('crossed',{s:lbl(a.sym),x:fmt(a.price,precOf(a.price,a.sym))});toast(t);
+      try{if(Notification.permission==='granted')new Notification('FreeChart',{body:t})}catch(err){}
+      renderAlerts();redrawLines();
+    }
+  });
+  lastPrice=p;
+}
+
+// --- header
+function setHeader(b){
+  const [a,q]=short(S.sym);$('#sym').textContent=q?a+'/'+q:a;
+  const last=bars[bars.length-1];if(!last)return;
+  $('#px').textContent=fmt(last.close);
+  const w=W[S.sym];let ch=w?w.c:(last.close/bars[0].open-1)*100;
+  const e=$('#chg');e.textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';e.className='chg num '+(ch>=0?'up':'down');
+  const d=b||last;
+  $('#ohlc').innerHTML=[[tx('o'),d.open],[tx('h'),d.high],[tx('l'),d.low],[tx('c'),d.close]].map(([n,x])=>`<span>${n} <b>${esc(fmt(x))}</b></span>`).join('');
+}
+main.subscribeCrosshairMove(p=>{
+  if(!p.time){setHeader();return}
+  const b=bars.find(x=>x.time===p.time);setHeader(b);
+});
+
+
+
+// --- drawing tools
+const cv=$('#ov'),ctx=cv.getContext('2d'),mw=$('#mw'),ts=main.timeScale();
+const DEF={trend:'#2962ff',hline:'#2962ff',pen:'#f7c948',poly:'#2962ff',rect:'#2962ff',fib:'#787b86',long:'#26a69a',short:'#ef5350'};
+const SW=['#2962ff','#f7c948','#26a69a','#ef5350','#ab47bc','#e7eaf0'];
+const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,'#089981'],[.786,'#00bcd4'],[1,'#787b86']];
+const HINT={trend:'hTrend',hline:'hHline',pen:'hPen',poly:'hPoly',rect:'hRect',fib:'hFib',long:'hPos',short:'hPos'};
+let D={};try{D=JSON.parse(localStorage.getItem('freechart_draw')||'{}')}catch(e){}
+const saveD=()=>{try{localStorage.setItem('freechart_draw',JSON.stringify(D))}catch(e){}};
+const cur=()=>D[S.sym]||(D[S.sym]=[]);
+let tool='cursor',draft=null,sel=null,drag=null,downAt=null,penDown=false,wipeArm=0;
+const sec=()=>TF[S.tf];
+function t2l(t){const n=bars.length;if(!n)return 0;
+  if(t<=bars[0].time)return(t-bars[0].time)/sec();
+  if(t>=bars[n-1].time)return n-1+(t-bars[n-1].time)/sec();
+  let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(bars[m].time<=t)lo=m;else hi=m}
+  return lo+(t-bars[lo].time)/(bars[hi].time-bars[lo].time)}
+function l2t(l){const n=bars.length,i=Math.floor(l);
+  if(i<0)return bars[0].time+l*sec();if(i>=n-1)return bars[n-1].time+(l-(n-1))*sec();
+  return bars[i].time+(l-i)*(bars[i+1].time-bars[i].time)}
+const X=t=>ts.logicalToCoordinate(t2l(t)),Y=p=>act().priceToCoordinate(p);
+const pt=(x,y)=>{const l=ts.coordinateToLogical(x),p=act().coordinateToPrice(y);return l==null||p==null?null:{t:l2t(l),p}};
+const xy=e=>{const r=mw.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const rgba=(c,a)=>{const n=parseInt(c.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const pct=(a,b)=>((b/a-1)*100).toFixed(2)+'%';
+function label(t,x,y,bg,al='center'){ctx.font='500 11px "IBM Plex Sans",sans-serif';const w=ctx.measureText(t).width+10;
+  const x0=al==='center'?x-w/2:al==='left'?x:x-w;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(x0,y-9,w,18,4):ctx.rect(x0,y-9,w,18);ctx.fill();
+  ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(t,x0+5,y+.5)}
+function path(P){ctx.beginPath();P.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke()}
+let PW=0,PH=0;
+function drawOne(d,on){
+  const P=d.pts.map(q=>({x:X(q.t),y:Y(q.p)}));if(P.some(q=>q.x==null||q.y==null))return;
+  const c=d.c||DEF[d.type];ctx.strokeStyle=c;ctx.lineWidth=d.type==='pen'?2.5:1.6;ctx.setLineDash([]);ctx.lineJoin='round';ctx.lineCap='round';
+  const [a,b]=P;
+  if(d.type==='trend'||d.type==='pen'||d.type==='poly')path(P);
+  else if(d.type==='hline'){path([{x:0,y:a.y},{x:PW,y:a.y}]);label(fmt(d.pts[0].p),PW-2,a.y,c,'right')}
+  else if(d.type==='rect'){ctx.fillStyle=rgba(c,.13);ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)}
+  else if(d.type==='fib'){
+    const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),p0=d.pts[0].p,p1=d.pts[1].p;
+    const lv=FIB.map(([k,col])=>({k,col,p:p1+(p0-p1)*k,y:Y(p1+(p0-p1)*k)}));
+    lv.forEach((l,i)=>{if(i){ctx.fillStyle=rgba(l.col,.09);ctx.fillRect(x0,lv[i-1].y,x1-x0,l.y-lv[i-1].y)}});
+    lv.forEach(l=>{ctx.strokeStyle=l.col;ctx.lineWidth=1;path([{x:x0,y:l.y},{x:x1,y:l.y}]);ctx.font='11px "IBM Plex Mono",monospace';ctx.fillStyle=l.col;ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText(`${l.k} (${fmt(l.p)})`,x0-4,l.y+5)});
+    ctx.strokeStyle=rgba('#787b86',.8);ctx.setLineDash([4,4]);path([a,b]);ctx.setLineDash([]);
+  }else{
+    const [e,t,s]=P,x0=Math.min(e.x,t.x),w=Math.abs(t.x-e.x),E=d.pts[0].p,T=d.pts[1].p,St=d.pts[2].p;
+    ctx.fillStyle=rgba('#26a69a',.22);ctx.fillRect(x0,Math.min(e.y,t.y),w,Math.abs(t.y-e.y));
+    ctx.fillStyle=rgba('#ef5350',.22);ctx.fillRect(x0,Math.min(e.y,s.y),w,Math.abs(s.y-e.y));
+    ctx.strokeStyle='#8790a3';ctx.lineWidth=1;path([{x:x0,y:e.y},{x:x0+w,y:e.y}]);
+    const cx=x0+w/2,rr=Math.abs(T-E)/Math.max(Math.abs(St-E),1e-12),up=t.y<e.y;
+    label(tx('target')+' '+fmt(T)+' ('+pct(E,T)+')',cx,t.y+(up?-12:12),'#1e7d74');
+    label(tx('stop')+' '+fmt(St)+' ('+pct(E,St)+')',cx,s.y+(up?12:-12),'#b23b39');
+    label((d.type==='long'?tx('longW'):tx('shortW'))+' · R/R '+rr.toFixed(2),cx,e.y+(up?11:-11),'#3a4252');
+  }
+  if(on)P.forEach(q=>{ctx.beginPath();ctx.arc(q.x,q.y,4.5,0,7);ctx.fillStyle='#0d1017';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.stroke()});
+}
+function render(){
+  const w=mw.clientWidth,hh=mw.clientHeight,r=devicePixelRatio||1;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(hh*r)){cv.width=Math.round(w*r);cv.height=Math.round(hh*r)}
+  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,w,hh);
+  PW=w-main.priceScale('right').width();PH=hh-ts.height();
+  if(bars.length){ctx.save();ctx.beginPath();ctx.rect(0,0,PW,PH);ctx.clip();
+    cur().forEach(d=>drawOne(d,d===sel));if(draft)drawOne(draft,true);ctx.restore()}
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+function segD(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((px-a.x)*dx+(py-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a.x-t*dx,py-a.y-t*dy)}
+function body(d,x,y,tol=7){
+  const P=d.pts.map(q=>({x:X(q.t),y:Y(q.p)}));if(P.some(q=>q.x==null||q.y==null))return false;
+  if(d.type==='hline')return Math.abs(y-P[0].y)<tol;
+  if(d.type==='trend'||d.type==='pen'||d.type==='poly')return P.some((q,i)=>i&&segD(x,y,P[i-1],q)<tol);
+  const xs=P.map(q=>q.x),ys=P.map(q=>q.y),m=tol-3;
+  return x>=Math.min(...xs)-m&&x<=Math.max(...xs)+m&&y>=Math.min(...ys)-m&&y<=Math.max(...ys)+m;
+}
+function hit(x,y,touch){
+  const ht=touch?20:10,bt=touch?16:7;
+  if(x>PW||y>PH)return null;
+  if(sel&&cur().includes(sel)){const i=sel.pts.findIndex(q=>{const a=X(q.t),b=Y(q.p);return a!=null&&b!=null&&Math.hypot(a-x,b-y)<ht});if(i>=0&&sel.type!=='pen')return{d:sel,i}}
+  const L=cur();for(let i=L.length-1;i>=0;i--)if(body(L[i],x,y,bt))return{d:L[i],i:-1};
+  return null;
+}
+function lockChart(on){main.applyOptions({handleScroll:!on,handleScale:!on})}
+function endDrag(){if(!drag)return;drag=null;saveD();cv.style.pointerEvents=tool==='cursor'?'none':'auto';lockChart(tool!=='cursor')}
+function snap(q){
+  if(!S.magnet||!q||!bars.length)return q;
+  const l=Math.round(t2l(q.t));if(l<0||l>bars.length-1)return q;
+  const b=bars[l],y=Y(q.p);let best=q.p,bd=1e9;
+  [b.open,b.high,b.low,b.close].forEach(v=>{const d=Math.abs(Y(v)-y);if(d<bd){bd=d;best=v}});
+  return bd<60?{t:b.time,p:best}:{t:b.time,p:q.p};
+}
+const updMag=()=>$('#mag').classList.toggle('on',!!S.magnet);
+function setTool(t){
+  if(draft&&draft.type==='poly'&&t!=='poly')finishPoly();
+  tool=t;draft=null;penDown=false;
+  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
+  cv.style.pointerEvents=t==='cursor'?'none':'auto';cv.style.cursor=t==='cursor'?'':'crosshair';lockChart(t!=='cursor');
+  $('#polyok').hidden=true;
+  if(t!=='cursor'){sel=null;updSel();toast(tx(HINT[t]))}
+}
+function add(d){d.c=d.c||DEF[d.type];cur().push(d);sel=d;saveD();updSel();setTool('cursor')}
+function updSel(){
+  $('#selbar').hidden=!sel;if(!sel)return;
+  $('#sw').innerHTML=sel.type==='long'||sel.type==='short'||sel.type==='fib'?'':SW.map(c=>`<button data-c="${c}" style="background:${c}" class="${c===sel.c?'on':''}" aria-label="${tx('color')}"></button>`).join('');
+}
+function finishPoly(){
+  const d=draft;draft=null;$('#polyok').hidden=true;if(!d)return;
+  d.pts.pop();const o=[];d.pts.forEach(q=>{const l=o[o.length-1];if(!l||Math.abs(X(q.t)-X(l.t))+Math.abs(Y(q.p)-Y(l.p))>4)o.push(q)});
+  d.pts=o;if(o.length>=2)add(d);else setTool('cursor');
+}
+cv.addEventListener('pointerdown',e=>{
+  if(drag||tool==='cursor')return;
+  e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(err){}
+  const [x,y]=xy(e),q0=pt(x,y);if(!q0||x>PW||y>PH)return;const q=tool==='pen'?q0:snap(q0);
+  if(tool==='hline')return add({type:'hline',pts:[q]});
+  if(tool==='long'||tool==='short'){
+    const r=Math.abs((act().coordinateToPrice(y+45)??q.p*.99)-q.p),t1=l2t(t2l(q.t)+Math.max(12,Math.round((ts.getVisibleLogicalRange()?.to-ts.getVisibleLogicalRange()?.from||100)/6))),lg=tool==='long';
+    return add({type:tool,pts:[q,{t:t1,p:lg?q.p+2*r:q.p-2*r},{t:t1,p:lg?q.p-r:q.p+r}]});
+  }
+  if(tool==='pen'){draft={type:'pen',pts:[q]};penDown=true;return}
+  if(tool==='poly'){if(!draft)draft={type:'poly',pts:[q,{...q}]};else draft.pts.push({...q});$('#polyok').hidden=false;return}
+  if(!draft){draft={type:tool,pts:[q,{...q}]};downAt=[x,y]}
+  else{draft.pts[1]=q;const d=draft;draft=null;add(d)}
+});
+cv.addEventListener('pointermove',e=>{
+  const [x,y]=xy(e),q=pt(Math.min(x,PW),Math.min(y,PH));if(!q)return;
+  if(drag){
+    const d=drag.d;
+    if(drag.i<0){const l0=ts.coordinateToLogical(drag.x),p0=act().coordinateToPrice(drag.y),dl=t2l(q.t)-l0,dp=q.p-p0;
+      d.pts=drag.o.map(o=>({t:l2t(t2l(o.t)+dl),p:o.p+dp}))}
+    else{
+      d.pts[drag.i]=snap(q);
+      if(d.type==='long'||d.type==='short'){
+        const E=d.pts[0].p,lg=d.type==='long';
+        if(drag.i>0){d.pts[1].t=d.pts[2].t=q.t}
+        if(lg){d.pts[1].p=Math.max(d.pts[1].p,E*1.00001);d.pts[2].p=Math.min(d.pts[2].p,E*.99999)}
+        else{d.pts[1].p=Math.min(d.pts[1].p,E*.99999);d.pts[2].p=Math.max(d.pts[2].p,E*1.00001)}
+      }
+    }
+    return;
+  }
+  if(!draft)return;
+  if(draft.type==='pen'){if(!penDown)return;const l=draft.pts[draft.pts.length-1];if(Math.hypot(X(l.t)-x,Y(l.p)-y)>2)draft.pts.push(q);return}
+  draft.pts[draft.pts.length-1]=snap(q);
+});
+cv.addEventListener('pointerup',e=>{
+  if(drag){endDrag();return}
+  if(!draft)return;const [x,y]=xy(e);
+  if(draft.type==='pen'){penDown=false;const d=draft;draft=null;if(d.pts.length>1)add(d);else setTool('cursor');return}
+  if(draft.type!=='poly'&&downAt&&Math.hypot(x-downAt[0],y-downAt[1])>8){const q=snap(pt(x,y));if(q)draft.pts[1]=q;const d=draft;draft=null;add(d)}
+  downAt=null;
+});
+cv.addEventListener('pointercancel',()=>{endDrag();if(draft&&draft.type==='pen'){penDown=false;const d=draft;draft=null;if(d.pts.length>1)add(d)}});
+window.addEventListener('pointerup',()=>setTimeout(endDrag,0));
+cv.addEventListener('dblclick',e=>{if(draft&&draft.type==='poly'){e.preventDefault();finishPoly()}});
+$('#polyok').onclick=finishPoly;
+function grab(e){
+  if(tool!=='cursor'||drag)return;
+  const p=e.touches?e.touches[0]:e,[x,y]=xy(p),h=hit(x,y,!!e.touches||e.pointerType==='touch');
+  if(!h){if(sel&&e.type==='pointerdown'){sel=null;updSel()}return}
+  e.stopPropagation();if(e.cancelable)e.preventDefault();
+  if(e.type!=='pointerdown')return;
+  sel=h.d;updSel();drag={d:h.d,i:h.i,x,y,o:h.d.pts.map(q=>({...q}))};lockChart(true);
+  cv.style.pointerEvents='auto';try{cv.setPointerCapture(e.pointerId)}catch(err){}
+}
+mw.addEventListener('pointerdown',grab,true);
+mw.addEventListener('touchstart',grab,{capture:true,passive:false});
+mw.addEventListener('mousedown',e=>{if(tool==='cursor'&&(drag||hit(...xy(e))))e.stopPropagation()},true);
+mw.addEventListener('touchmove',e=>{if(drag){e.stopPropagation();if(e.cancelable)e.preventDefault()}},{capture:true,passive:false});
+$('#dt').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool===tool&&tool!=='cursor'?'cursor':b.dataset.tool)};
+$('#sw').onclick=e=>{const b=e.target.closest('[data-c]');if(b&&sel){sel.c=b.dataset.c;saveD();updSel()}};
+const delSel=()=>{if(!sel)return;const L=cur(),i=L.indexOf(sel);if(i>=0)L.splice(i,1);sel=null;saveD();updSel()};
+$('#seldel').onclick=delSel;
+$('#mag').onclick=()=>{S.magnet=!S.magnet;save();updMag();toast(tx(S.magnet?'magOn':'magOff'))};
+updMag();
+$('#undo').onclick=()=>{const L=cur();if(!L.length){toast(tx('nothingUndo'));return}if(L.pop()===sel)sel=null;saveD();updSel()};
+$('#wipe').onclick=()=>{if(sel){delSel();toast(tx('drawDel'));return}if(!cur().length){toast(tx('selFirst'));return}if(Date.now()-wipeArm>3000){wipeArm=Date.now();toast(tx('wipeConfirm',{s:lbl(S.sym)}));return}D[S.sym]=[];sel=null;saveD();updSel();toast(tx('wiped'))};
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA/.test(document.activeElement?.tagName))return;
+  if(e.key==='Escape'){if(draft&&draft.type==='poly')finishPoly();else setTool('cursor');sel=null;updSel()}
+  else if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('#undo').click()}
+});
+setTool('cursor');
+
+// --- demo data
+const rnd=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const volOf=(sym,sec)=>Math.min(.004*Math.sqrt(sec/3600),.05)*(isFx(sym)?.2:1);
+function genDemo(sym,tf){
+  const sec=TF[tf],base=BASE[sym]||(isFx(sym)?1:50),v=volOf(sym,sec),n=600;
+  const now=Math.floor(Date.now()/1000/sec)*sec;let p=base;const out=[];
+  for(let i=0;i<n;i++){
+    const r=rnd()*v+Math.sin(i/45)*v*.18,o=p,c=p*(1+r);
+    out.push({time:now-(n-1-i)*sec,open:o,close:c,high:Math.max(o,c)*(1+Math.random()*v*.6),low:Math.min(o,c)*(1-Math.random()*v*.6),volume:isFx(sym)?0:(400+Math.random()*1200)*(1+Math.abs(r)/v)});
+    p=c;
+  }
+  const f=base/p;out.forEach(b=>{b.open*=f;b.close*=f;b.high*=f;b.low*=f});
+  return out;
+}
+function demoTick(){
+  const l=bars[bars.length-1],sec=TF[S.tf],v=volOf(S.sym,sec)*.12;
+  const c=l.close*(1+rnd()*v);
+  if(++demoN%20===0)tick({time:l.time+sec,open:l.close,high:Math.max(l.close,c),low:Math.min(l.close,c),close:c,volume:isFx(S.sym)?0:50+Math.random()*100});
+  else tick({...l,close:c,high:Math.max(l.high,c),low:Math.min(l.low,c),volume:l.volume+(isFx(S.sym)?0:Math.random()*20)});
+}
+
+// --- sources
+class UserErr extends Error{}
+async function getJSON(u){const r=await fetch(u);if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+const fr=async q=>{try{return await getJSON('https://api.frankfurter.dev/v1/'+q)}catch(e){return getJSON('https://api.frankfurter.app/'+q)}};
+const iso=ms=>new Date(ms).toISOString().slice(0,10);
+const weekStart=t=>t-((new Date(t*1000).getUTCDay()+6)%7)*86400;
+function weekly(d){const o=[];d.forEach(b=>{const w=weekStart(b.time),l=o[o.length-1];if(l&&l.time===w){l.high=Math.max(l.high,b.high);l.low=Math.min(l.low,b.low);l.close=b.close}else o.push({...b,time:w})});return o}
+async function ecbDaily(a,b){
+  const j=await fr(`${iso(Date.now()-400*864e5)}..?from=${a}&to=${b}`);
+  const pts=Object.keys(j.rates).sort().map(d=>({time:Date.parse(d+'T00:00:00Z')/1000,v:j.rates[d][b]})).filter(x=>x.v);
+  return pts.map((x,i)=>{const o=i?pts[i-1].v:x.v;return{time:x.time,open:o,close:x.v,high:Math.max(o,x.v),low:Math.min(o,x.v),volume:0}});
+}
+async function tdSeries(sym,tf,n){
+  const j=await getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${TDI[tf]}&outputsize=${n}&timezone=UTC&apikey=${encodeURIComponent(S.tdKey)}`);
+  if(j.status!=='ok')throw new UserErr('Twelve Data: '+(j.message||tx('tdErr')));
+  return j.values.slice().reverse().map(v=>({time:Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close,volume:0}));
+}
+async function fetchBars(){
+  if(isFx(S.sym)){
+    if(S.tdKey)return tdSeries(S.sym,S.tf,600);
+    const [a,b]=S.sym.split('/');
+    if(!ECB.has(a)||!ECB.has(b))throw new UserErr(tx('needKey',{s:S.sym}));
+    if(S.tf!=='1d'&&S.tf!=='1w'){toast(tx('dailyOnly'));S.tf='1d'}
+    const d=await ecbDaily(a,b);return S.tf==='1w'?weekly(d):d;
+  }
+  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(S.sym)}&interval=${S.tf}&limit=600`);
+  if(r.status===400)throw new UserErr(tx('notFound',{s:S.sym}));
+  if(!r.ok)throw new Error(r.status);
+  return (await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]}));
+}
+
+// --- data feed
+function stopFeed(){if(ws){ws.onclose=null;ws.close();ws=null}clearInterval(demoT);demoT=null;clearInterval(fxT);fxT=null}
+function startFeed(){
+  const k=key;
+  if(!LIVE){demoT=setInterval(demoTick,1000);return}
+  if(isFx(S.sym)){
+    if(S.tdKey)fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},120000);
+    return;
+  }
+  try{
+    ws=new WebSocket(`wss://stream.binance.com:9443/ws/${S.sym.toLowerCase()}@kline_${S.tf}`);
+    ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m&&key===k)tick({time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
+    ws.onclose=()=>{if(key===k)setTimeout(()=>{if(key===k)startFeed()},3000)};
+  }catch(e){}
+}
+function tick(b){
+  const l=bars[bars.length-1];if(!l||b.time<l.time)return;
+  if(b.time===l.time)bars[bars.length-1]=b;else bars.push(b);
+  candle.update(b);lineS.update({time:b.time,value:b.close});if(!isFx(S.sym))vol.update(volBar(b));
+  if(W[S.sym])W[S.sym].p=b.close;
+  setHeader();checkAlerts(b.close);
+  if(!rq)rq=setTimeout(()=>{rq=0;recalc()},1000);
+}
+function setStatus(){
+  const st=$('#st');st.className='status '+(LIVE?'live':'demo');
+  $('#stx').textContent=tx(!LIVE?'demo':!isFx(S.sym)?'live':S.tdKey?'fxTd':'fxEcb');
+  $('#note').hidden=LIVE;
+}
+async function load(prev){
+  const k=S.sym+'|'+S.tf;key=k;stopFeed();lastPrice=null;
+  $('#stx').textContent=tx('loading');
+  let data=null;
+  if(LIVE){
+    try{data=await fetchBars()}
+    catch(e){
+      if(k!==key)return false;
+      if(e instanceof UserErr||e.status){toast(e instanceof UserErr?e.message:tx('loadFail',{s:S.sym})+' ('+e.message+')');S.sym=prev&&prev!==S.sym?prev:'BTCUSDT';if(!prev)S.tf='1h';setStatus();return load()}
+      LIVE=false;refreshList();
+    }
+  }
+  if(k!==key)return false;
+  key=S.sym+'|'+S.tf;
+  if(!data)data=genDemo(S.sym,S.tf);
+  if(!data.length){toast(tx('noData',{s:S.sym}));return false}
+  bars=data;prec=precOf(bars[bars.length-1].close,S.sym);
+  const pf={type:'price',precision:prec,minMove:1/10**prec};
+  candle.applyOptions({priceFormat:pf});lineS.applyOptions({priceFormat:pf});
+  candle.setData(bars);lineS.setData(bars.map(b=>({time:b.time,value:b.close})));
+  vol.setData(isFx(S.sym)?[]:bars.map(volBar));
+  recalc();applyView();setHeader();setStatus();
+  main.timeScale().setVisibleLogicalRange({from:bars.length-140,to:bars.length+6});
+  updFavBtn();
+  sel=null;updSel();
+  save();renderList();renderAlerts();startFeed();
+  return true;
+}
+
+// --- watchlist
+const STAR='<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="currentColor"/></svg>',STARO='<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const isFav=s=>S.fav.includes(s);
+function toggleFav(s){if(isFav(s))S.fav=S.fav.filter(x=>x!==s);else{S.fav.push(s);fxAt=0}save();renderList();updFavBtn();if(searchOpen)showRes();refreshList()}
+function updFavBtn(){const b=$('#favb'),on=isFav(S.sym);b.classList.toggle('on',on);b.innerHTML=on?STAR:STARO;b.title=tx(on?'favDel':'favAdd');b.setAttribute('aria-label',b.title)}
+function renderList(){
+  $('#list').innerHTML=S.fav.map(s=>{
+    const w=W[s]||{},[a,q]=short(s),c=w.c,p=s===S.sym&&bars.length?bars[bars.length-1].close:w.p;
+    return `<div class="row ${s===S.sym?'on':''}" role="button" tabindex="0" data-s="${esc(s)}"><span class="s"><b>${esc(a)}</b><small>/${esc(q)}</small></span><span class="p num">${p==null?'—':esc(fmt(p,precOf(p,s)))}</span><span class="c num" style="color:${c==null?'var(--mute)':c>=0?'var(--up)':'var(--down)'}">${c==null?'':(c>=0?'+':'')+c.toFixed(2)+'%'}</span><button class="st on" data-unfav="${esc(s)}" title="${tx('favDel')}" aria-label="${tx('favDel')}">${STAR}</button></div>`;
+  }).join('')||`<p style="padding:12px 14px;color:var(--mute);font-size:13px;margin:0">${tx('favEmpty')}</p>`;
+}
+async function refreshFx(){
+  if(Date.now()-fxAt<600000)return;fxAt=Date.now();
+  const FL=[...new Set([...S.fav.filter(isFx),...(isFx(S.sym)?[S.sym]:[])])];
+  const cur=[...new Set(FL.flatMap(s=>s.split('/')))].filter(c=>c!=='USD'&&ECB.has(c));
+  if(cur.length){
+    const j=await fr(`${iso(Date.now()-12*864e5)}..?from=USD&to=${cur.join(',')}`);
+    const ds=Object.keys(j.rates).sort(),r1={USD:1,...j.rates[ds[ds.length-1]]},r0={USD:1,...j.rates[ds[ds.length-2]||ds[ds.length-1]]};
+    FL.forEach(s=>{const[a,b]=s.split('/');if(r1[a]&&r1[b]&&r0[a]&&r0[b]){const p=r1[b]/r1[a];W[s]={p,c:(p/(r0[b]/r0[a])-1)*100}}});
+  }
+  const other=FL.filter(s=>s.split('/').some(c=>!ECB.has(c)));
+  if(S.tdKey&&other.length){
+    let j=await getJSON(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(other.join(','))}&apikey=${encodeURIComponent(S.tdKey)}`);
+    if(j.symbol)j={[j.symbol]:j};
+    Object.values(j).forEach(q=>{if(q&&q.symbol&&q.close)W[q.symbol]={p:+q.close,c:+q.percent_change}});
+  }
+}
+async function refreshList(){
+  if(LIVE){
+    try{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify([...new Set([...S.fav.filter(s=>!isFx(s)),...(isFx(S.sym)?[]:[S.sym])])])));
+      if(r.ok)(await r.json()).forEach(t=>W[t.symbol]={p:+t.lastPrice,c:+t.priceChangePercent});}catch(e){}
+    try{await refreshFx()}catch(e){}
+  }else [...new Set([...S.fav,S.sym])].forEach(s=>{const w=W[s]||(W[s]={p:BASE[s]||(isFx(s)?1:50),c:rnd()*(isFx(s)?.6:4)});w.p*=1+rnd()*(isFx(s)?.0003:.002);w.c+=rnd()*.02});
+  renderList();if(bars.length)setHeader();
+}
+const pick=s=>{if(s===S.sym)return;const prev=S.sym;S.sym=s;load(prev)};
+$('#list').onclick=e=>{const u=e.target.closest('[data-unfav]');if(u){e.stopPropagation();toggleFav(u.dataset.unfav);return}const r=e.target.closest('[data-s]');if(r)pick(r.dataset.s)};
+$('#favb').onclick=()=>toggleFav(S.sym);
+$('#list').onkeydown=e=>{const r=e.target.closest('[data-s]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(r.dataset.s)}};
+$('#kf').onsubmit=e=>{
+  e.preventDefault();S.tdKey=$('#key').value.trim();save();fxAt=0;
+  toast(tx(S.tdKey?'keySaved':'keyRemoved'));
+  refreshList();if(isFx(S.sym))load(S.sym);
+};
+$('#key').value=S.tdKey||'';
+
+// --- controls
+const TFK=Object.keys(TF);
+const tfName=k=>{const u=tx('tfu'),n=parseInt(k),c=k.slice(-1);return n+u['mhdw'.indexOf(c)]};
+let tfT=0,tfPend=null;
+function updTf(){$('#tfl').textContent=tfName(tfPend||S.tf);$('#tfm').innerHTML=TFK.map(k=>`<button data-tf="${k}" class="${k===(tfPend||S.tf)?'on':''}">${tfName(k)}</button>`).join('')}
+function stepTf(d){const i=TFK.indexOf(tfPend||S.tf),n=Math.max(0,Math.min(TFK.length-1,i+d));if(TFK[n]===(tfPend||S.tf))return;tfPend=TFK[n];updTf();clearTimeout(tfT);tfT=setTimeout(commitTf,350)}
+function commitTf(){clearTimeout(tfT);if(tfPend&&tfPend!==S.tf){S.tf=tfPend;tfPend=null;load(S.sym)}else{tfPend=null;updTf()}}
+let wheelAt=0;
+$('#tfb').addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelAt<120)return;wheelAt=now;stepTf(e.deltaY>0?1:-1)},{passive:false});
+let tfY=null,tfMoved=false;
+$('#tfb').addEventListener('pointerdown',e=>{tfY=e.clientY;tfMoved=false;try{$('#tfb').setPointerCapture(e.pointerId)}catch(err){}});
+$('#tfb').addEventListener('pointermove',e=>{if(tfY==null)return;const d=e.clientY-tfY;if(Math.abs(d)>=22){stepTf(d>0?1:-1);tfY=e.clientY;tfMoved=true}});
+$('#tfb').addEventListener('pointerup',()=>{if(tfY==null)return;tfY=null;if(tfMoved){commitTf();return}const m=$('#tfm');m.hidden=!m.hidden;if(!m.hidden){updTf();m.querySelector('.on')?.scrollIntoView({block:'nearest'})}});
+$('#tfb').addEventListener('pointercancel',()=>{tfY=null;commitTf()});
+$('#tfb').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();stepTf(1)}else if(e.key==='ArrowUp'){e.preventDefault();stepTf(-1)}});
+$('#tfm').onclick=e=>{const b=e.target.closest('[data-tf]');if(!b)return;$('#tfm').hidden=true;tfPend=b.dataset.tf;commitTf()};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.tfw'))$('#tfm').hidden=true});
+$('#types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.type=b.dataset.t;save();applyView()};
+$('#tools').addEventListener('click',e=>{
+  const i=e.target.closest('[data-i]'),s=e.target.closest('[data-sub]');
+  if(i){S.ind[i.dataset.i]=!S.ind[i.dataset.i];save();applyView()}
+  if(s){S.sub=s.dataset.sub;save();recalc();applyView()}
+});
+let searchOpen=false,resList=[],resAct=0;
+const norm=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+function parseSym(v){
+  v=v.toUpperCase().replace(/[^A-Z0-9/]/g,'');if(!v)return null;
+  const m=v.replace('/','').match(/^([A-Z]{3})([A-Z]{3})$/);
+  if(m&&FIAT.has(m[1])&&FIAT.has(m[2]))return m[1]+'/'+m[2];
+  v=v.replace(/\//g,'');if(!/(USDT|USDC|FDUSD|BTC|ETH|EUR)$/.test(v)||v.length<5)v+='USDT';return v;
+}
+function searchFor(q){
+  const n=norm(q);
+  if(!n)return [...S.fav,...['BTCUSDT','ETHUSDT','EUR/USD','GBP/USD','USD/JPY','USD/UAH','SOLUSDT','XRPUSDT'].filter(s=>!S.fav.includes(s))].slice(0,14);
+  const all=[...FX_ALL,...CRYPTO],sc=s=>{const k=norm(s);if(!k.includes(n))return -1;let v=k.startsWith(n)?100:50;if(isFav(s))v+=30;if(/USDT$/.test(s))v+=10;if(isFx(s)&&/USD|EUR|UAH/.test(s))v+=8;return v-k.length*.1};
+  const r=all.map(s=>[s,sc(s)]).filter(x=>x[1]>=0).sort((a,b)=>b[1]-a[1]).slice(0,30).map(x=>x[0]);
+  const ps=parseSym(q);if(ps&&!r.includes(ps))r.push(ps);
+  return r;
+}
+function showRes(){
+  resList=searchFor($('#q').value);resAct=Math.min(resAct,Math.max(resList.length-1,0));
+  $('#res').innerHTML=resList.map((s,i)=>{const[a,q]=short(s);return `<div class="ri ${i===resAct?'act':''}" data-pick="${esc(s)}"><span><b>${esc(a)}</b><small>/${esc(q)}</small></span><span class="k">${tx(isFx(s)?'forex':'crypto')}</span><button class="st ${isFav(s)?'on':''}" data-star="${esc(s)}" aria-label="${tx('fav')}">${isFav(s)?STAR:STARO}</button></div>`}).join('')||`<div class="ri"><span class="none">${tx('nothing')}</span></div>`;
+  $('#res').hidden=false;searchOpen=true;
+}
+function closeRes(){$('#res').hidden=true;searchOpen=false}
+$('#q').addEventListener('focus',()=>{resAct=0;showRes()});
+$('#q').addEventListener('input',()=>{resAct=0;showRes()});
+$('#q').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();resAct=Math.min(resAct+1,resList.length-1);showRes()}
+  else if(e.key==='ArrowUp'){e.preventDefault();resAct=Math.max(resAct-1,0);showRes()}
+  else if(e.key==='Escape'){closeRes();$('#q').blur()}
+});
+$('#res').addEventListener('pointerdown',e=>e.preventDefault());
+$('#res').onclick=e=>{
+  const st=e.target.closest('[data-star]');if(st){toggleFav(st.dataset.star);return}
+  const r=e.target.closest('[data-pick]');if(!r)return;
+  $('#q').value='';closeRes();$('#q').blur();pick(r.dataset.pick);
+};
+document.addEventListener('pointerdown',e=>{if(searchOpen&&!e.target.closest('#sf'))closeRes()});
+$('#sf').onsubmit=e=>{
+  e.preventDefault();const s=resList[resAct]||parseSym($('#q').value);if(!s)return;
+  $('#q').value='';closeRes();$('#q').blur();pick(s);
+};
+async function loadCatalog(){
+  try{const j=await getJSON('https://api.binance.com/api/v3/ticker/price');
+    const L=j.map(t=>t.symbol).filter(s=>/(USDT|USDC|BTC|ETH|EUR)$/.test(s));if(L.length>50)CRYPTO=L}catch(e){}
+}
+
+function applyLang(){
+  document.documentElement.lang=LANGS[LI][0];
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=tx(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>{e.placeholder=tx(e.dataset.i18nPh);e.setAttribute('aria-label',e.placeholder)});
+  document.querySelectorAll('[data-i18n-t]').forEach(e=>{e.title=tx(e.dataset.i18nT);e.setAttribute('aria-label',e.title)});
+  main.applyOptions({localization:{locale:LANGS[LI][2]}});sub.applyOptions({localization:{locale:LANGS[LI][2]}});
+  $('#langs').innerHTML=LANGS.map((l,i)=>`<button data-lang="${l[0]}" class="${i===LI?'on':''}" lang="${l[0]}">${l[1]}</button>`).join('');
+  const sp=[];if(SUPPORT.telegram)sp.push(`<a href="https://t.me/${esc(SUPPORT.telegram)}">Telegram @${esc(SUPPORT.telegram)}</a>`);if(SUPPORT.email)sp.push(`<a href="mailto:${esc(SUPPORT.email)}">${esc(SUPPORT.email)}</a>`);
+  $('#sup').innerHTML=sp.length?`<p>${tx('supportText')}</p><p style="margin-top:6px">${sp.join('<br>')}</p>`:`<p>${tx('supportSoon')}</p>`;
+  if(bars.length){setStatus();setHeader();redrawLines()}renderList();renderAlerts();updFavBtn();updTf();if(sel)updSel();
+}
+$('#gear').onclick=()=>{$('#set').hidden=false;$('#setx').focus()};
+$('#setx').onclick=()=>{$('#set').hidden=true};
+$('#set').addEventListener('click',e=>{if(e.target.id==='set')$('#set').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#set').hidden=true});
+$('#langs').onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;S.lang=b.dataset.lang;LI=LANGS.findIndex(l=>l[0]===S.lang);save();applyLang()};
+applyLang();
+load();loadCatalog();
+listT=setInterval(refreshList,5000);refreshList();
+}
+</script>
+</body>
+</html>
