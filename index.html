@@ -903,7 +903,7 @@ let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:fal
   list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
   fxList:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','EUR/GBP','USD/PLN','USD/UAH','EUR/UAH']};
 try{const s=JSON.parse(localStorage.getItem('freechart')||'{}');S={...S,...s,ind:{...S.ind,...(s.ind||{})}}}catch(e){}
-{const nl=(navigator.language||'uk').slice(0,2);if(!S.lang)S.lang=LANGS.some(l=>l[0]===nl)?nl:'uk';LI=Math.max(0,LANGS.findIndex(l=>l[0]===S.lang))}
+{const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(!S.lang)S.lang=LANGS.some(l=>l[0]===nl)?nl:'en';LI=Math.max(0,LANGS.findIndex(l=>l[0]===S.lang))}
 if(S.magnet===true)S.magnet=2;if(S.magnet===false)S.magnet=0;
 if(!('rsi' in (JSON.parse(localStorage.getItem('freechart')||'{}').ind||{}))){S.ind.rsi=S.sub==='rsi';S.ind.macd=S.sub==='macd'}
 for(const k in IPD)S.ip[k]={...IPD[k],...(S.ip[k]||{})};
