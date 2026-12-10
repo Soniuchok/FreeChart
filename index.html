@@ -761,6 +761,14 @@ buyColor:['Колір BUY','BUY color','Цвет BUY'],
 sellColor:['Колір SELL','SELL color','Цвет SELL'],
 alertSrv:['Підключи Telegram нижче — і алерти працюватимуть 24/7, навіть коли сайт закритий.','Connect Telegram below and alerts will work 24/7, even when the site is closed.','Подключи Telegram ниже — и алерты будут работать 24/7, даже когда сайт закрыт.'],
 alertSrvOn:['Алерти зі значком ✈ працюють 24/7 і приходять у Telegram, навіть коли сайт закритий.','Alerts marked ✈ work 24/7 and arrive in Telegram, even when the site is closed.','Алерты со значком ✈ работают 24/7 и приходят в Telegram, даже когда сайт закрыт.'],
+tgText2:['Увійди через Telegram або Google — і алерти працюватимуть 24/7, а малюнки, розкладки й налаштування стануть однаковими на телефоні й комп\'ютері. Реєстрація не обов\'язкова: без входу сайт працює повністю.','Sign in with Telegram or Google to get 24/7 alerts and the same drawings, layouts and settings on your phone and computer. Signing in is optional: the site fully works without it.','Войди через Telegram или Google — и алерты будут работать 24/7, а рисунки, раскладки и настройки станут одинаковыми на телефоне и компьютере. Регистрация не обязательна: без входа сайт работает полностью.'],
+orG:['або','or','или','lub','oder','o','ou','ou','veya','或'],
+gOk:['Google: {e}','Google: {e}','Google: {e}'],
+tgOkShort:['✅ Вхід виконано: {n}','✅ Signed in: {n}','✅ Вход выполнен: {n}'],
+tgNeed:['Щоб алерти приходили в Telegram, підключи його:','To receive alerts in Telegram, connect it:','Чтобы алерты приходили в Telegram, подключи его:'],
+gLinkMore:['Додай Google, щоб входити на інших пристроях без Telegram:','Add Google to sign in on other devices without Telegram:','Добавь Google, чтобы входить на других устройствах без Telegram:'],
+gSigned:['Вхід через Google виконано ✅','Signed in with Google ✅','Вход через Google выполнен ✅'],
+privacy:['Політика конфіденційності','Privacy policy','Политика конфиденциальности'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -2069,9 +2077,34 @@ async function api(method,path,body){
 function renderTg(){
   const box=$('#tgs');if(!API){box.hidden=$('#tgh').hidden=true;return}box.hidden=$('#tgh').hidden=false;
   if(!S.tdKey){$('#fxh').hidden=$('#fxhint').hidden=true}
-  const an=$('[data-i18n="alertNote"]');if(an)an.textContent=tx(tgMe&&tgMe.linked?'alertSrvOn':'alertSrv');
-  if(tgMe&&tgMe.linked)box.innerHTML=`<p>${esc(tx('tgOk',{n:tgMe.name||'Telegram'}))}</p>${tgMe.blocked?`<p style="color:var(--warn)">${esc(tx('tgBlocked'))}</p>`:''}<div class="sseg" style="margin-top:8px;gap:6px"><button id="tgsync" class="chip">${esc(tx('tgSync'))}</button><button id="tgoff" class="chip">${esc(tx('tgOff'))}</button></div>`;
-  else box.innerHTML=`<p>${esc(tx('tgText'))}</p><button id="tglink" style="margin-top:8px;width:100%;min-height:42px;border:0;border-radius:8px;background:#229ed9;color:#fff;font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">✈ ${esc(tx('tgConnect'))}</button>${tgWaitT?`<p style="margin-top:8px">${esc(tx('tgWait'))}</p>`:''}`;
+  const an=$('[data-i18n="alertNote"]');if(an)an.textContent=tx(tgMe&&tgMe.linked&&tgMe.tg?'alertSrvOn':'alertSrv');
+  const gid=tgMe&&tgMe.gid,tgBtn=t=>`<button id="tglink" style="margin-top:8px;width:100%;min-height:42px;border:0;border-radius:8px;background:#229ed9;color:#fff;font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">✈ ${esc(t)}</button>`;
+  const gBox=gid?`<div id="gbtn" style="margin-top:8px;min-height:44px;display:flex;justify-content:center"></div>`:'';
+  if(tgMe&&tgMe.linked){
+    let h=`<p>${esc(tx('tgOkShort',{n:tgMe.name||'—'}))}</p>`;
+    if(tgMe.google)h+=`<p style="color:var(--mute);font-size:13px">${esc(tx('gOk',{e:tgMe.google}))}</p>`;
+    if(tgMe.tg)h+=`<p style="color:var(--mute);font-size:13px">✈ Telegram ✓</p>`;
+    if(tgMe.blocked)h+=`<p style="color:var(--warn)">${esc(tx('tgBlocked'))}</p>`;
+    if(!tgMe.tg)h+=`<p style="margin-top:8px">${esc(tx('tgNeed'))}</p>`+tgBtn(tx('tgConnect'))+(tgWaitT?`<p style="margin-top:8px">${esc(tx('tgWait'))}</p>`:'');
+    if(!tgMe.google&&gid)h+=`<p style="margin-top:10px">${esc(tx('gLinkMore'))}</p>`+gBox;
+    h+=`<div class="sseg" style="margin-top:10px;gap:6px"><button id="tgsync" class="chip">${esc(tx('tgSync'))}</button><button id="tgoff" class="chip">${esc(tx('tgOff'))}</button></div>`;
+    box.innerHTML=h;
+  }else box.innerHTML=`<p>${esc(tx('tgText2'))}</p>${tgBtn(tx('tgConnect'))}${tgWaitT?`<p style="margin-top:8px">${esc(tx('tgWait'))}</p>`:''}${gid?`<p style="text-align:center;color:var(--mute);margin:8px 0 0;font-size:13px">${esc(tx('orG'))}</p>`+gBox:''}`;
+  box.innerHTML+=`<p style="margin-top:8px;font-size:12px"><a href="privacy.html" target="_blank">${esc(tx('privacy'))}</a></p>`;
+  if(gid&&$('#gbtn'))gisButton(gid,$('#gbtn'));
+}
+let gisP=null,gisInit=false;
+function gisLoad(){if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve();if(!gisP)gisP=new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=()=>{gisP=null;bad()};document.head.appendChild(s)});return gisP}
+async function gisButton(gid,el){
+  try{await gisLoad()}catch(e){return}
+  if(!gisInit){google.accounts.id.initialize({client_id:gid,callback:gisCb,auto_select:false,cancel_on_tap_outside:true});gisInit=true}
+  if(!el.isConnected)return;el.innerHTML='';
+  google.accounts.id.renderButton(el,{theme:S.theme==='light'?'outline':'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:Math.min(380,Math.max(200,el.clientWidth||300)),locale:LANGS[LI][0]});
+}
+async function gisCb(r){
+  if(!r||!r.credential)return;
+  try{await api('POST','/api/google',{uid:UID,credential:r.credential,lang:LANGS[LI][0]})}catch(e){toast(tx('tgErr'));return}
+  const m=await tgCheck();if(m&&m.linked){toast(tx('gSigned'));onLinked()}
 }
 async function tgCheck(){if(!API)return;try{tgMe=await api('GET','/api/me?uid='+UID)}catch(e){tgMe=null}renderTg();return tgMe}
 $('#tgs').addEventListener('click',async e=>{
@@ -2079,7 +2112,7 @@ $('#tgs').addEventListener('click',async e=>{
     const w=window.open('about:blank','_blank');
     try{const j=await api('POST','/api/link',{uid:UID,lang:LANGS[LI][0]});if(w)w.location.href=j.url;else location.href=j.url}
     catch(err){if(w)w.close();toast(tx('tgErr'));return}
-    clearInterval(tgWaitT);let n=0;tgWaitT=setInterval(async()=>{n++;const m=await tgCheck();if((m&&m.linked)||n>90){clearInterval(tgWaitT);tgWaitT=null;renderTg();if(m&&m.linked){toast(tx('tgLinked'));onLinked()}}},3000);renderTg();
+    clearInterval(tgWaitT);let n=0;tgWaitT=setInterval(async()=>{n++;const m=await tgCheck();if((m&&m.linked&&m.tg)||n>90){clearInterval(tgWaitT);tgWaitT=null;renderTg();if(m&&m.linked&&m.tg){toast(tx('tgLinked'));onLinked()}}},3000);renderTg();
   }
   if(e.target.closest('#tgoff')){try{await api('POST','/api/unlink',{uid:UID})}catch(err){}tgMe={linked:false};alerts.forEach(a=>a.srv=false);saveA();renderAlerts();renderTg()}
   if(e.target.closest('#tgsync')){await syncNow(true);await alertsPull();toast(tx('tgSynced'))}
