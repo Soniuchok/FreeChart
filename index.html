@@ -342,7 +342,7 @@ body.fs .top{display:none!important}
   <div class="cpre" id="cpre"></div>
   <h4 data-i18n="timezone">Часовий пояс</h4>
   <select id="tzs" class="sel"></select>
-  <h4 data-i18n="fxTitle">Форекс у реальному часі</h4>
+  <h4 data-i18n="fxTitle" id="fxh">Форекс у реальному часі</h4>
   <div class="al" id="fxhint">
     <p data-i18n="fxText"></p>
     <form id="kf"><input id="key" type="password" data-i18n-ph="keyPh" autocomplete="off"><button data-i18n="save">Зберегти</button></form>
@@ -759,6 +759,8 @@ sigNone:['Для цієї пари поки немає сигналів','No sig
 sigCount:['Скільки сигналів показувати','Signals to show','Сколько сигналов показывать'],
 buyColor:['Колір BUY','BUY color','Цвет BUY'],
 sellColor:['Колір SELL','SELL color','Цвет SELL'],
+alertSrv:['Підключи Telegram нижче — і алерти працюватимуть 24/7, навіть коли сайт закритий.','Connect Telegram below and alerts will work 24/7, even when the site is closed.','Подключи Telegram ниже — и алерты будут работать 24/7, даже когда сайт закрыт.'],
+alertSrvOn:['Алерти зі значком ✈ працюють 24/7 і приходять у Telegram, навіть коли сайт закритий.','Alerts marked ✈ work 24/7 and arrive in Telegram, even when the site is closed.','Алерты со значком ✈ работают 24/7 и приходят в Telegram, даже когда сайт закрыт.'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -2066,6 +2068,8 @@ async function api(method,path,body){
 }
 function renderTg(){
   const box=$('#tgs');if(!API){box.hidden=$('#tgh').hidden=true;return}box.hidden=$('#tgh').hidden=false;
+  if(!S.tdKey){$('#fxh').hidden=$('#fxhint').hidden=true}
+  const an=$('[data-i18n="alertNote"]');if(an)an.textContent=tx(tgMe&&tgMe.linked?'alertSrvOn':'alertSrv');
   if(tgMe&&tgMe.linked)box.innerHTML=`<p>${esc(tx('tgOk',{n:tgMe.name||'Telegram'}))}</p>${tgMe.blocked?`<p style="color:var(--warn)">${esc(tx('tgBlocked'))}</p>`:''}<div class="sseg" style="margin-top:8px;gap:6px"><button id="tgsync" class="chip">${esc(tx('tgSync'))}</button><button id="tgoff" class="chip">${esc(tx('tgOff'))}</button></div>`;
   else box.innerHTML=`<p>${esc(tx('tgText'))}</p><button id="tglink" style="margin-top:8px;width:100%;min-height:42px;border:0;border-radius:8px;background:#229ed9;color:#fff;font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">✈ ${esc(tx('tgConnect'))}</button>${tgWaitT?`<p style="margin-top:8px">${esc(tx('tgWait'))}</p>`:''}`;
 }
