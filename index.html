@@ -842,7 +842,7 @@ const P=k=>S.ip[k];
 if(!Array.isArray(S.fav))S.fav=[...S.list,...S.fxList.slice(0,6)];
 const save=()=>{try{localStorage.setItem('freechart',JSON.stringify(S))}catch(e){}if(window.fcDirty)fcDirty()};
 // FreeChart server (Railway). Empty = server features off.
-const API_DEFAULT='https://freechart-server-production.up.railway.app';
+const API_DEFAULT='';
 const API=(()=>{try{return(localStorage.getItem('fc_api')||API_DEFAULT).trim().replace(/\/$/,'')}catch(e){return API_DEFAULT}})();
 const tdOn=()=>!!(S.tdKey||API);
 const tdURL=(path,params)=>{const q=new URLSearchParams(params).toString();return S.tdKey?`https://api.twelvedata.com/${path}?${q}&apikey=${encodeURIComponent(S.tdKey)}`:`${API}/api/td/${path}?${q}`};
