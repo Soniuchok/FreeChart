@@ -527,7 +527,7 @@ function createChart(el,o={}){
     if(pinch&&ptrs.size>=2){if(!opt.scale)return;const[a,b]=[...ptrs.values()],k=pinch.d/Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),c=pinch.c;setRange(c-(c-pinch.from)*k,c+(pinch.to-c)*k);return}
     if(pan&&ptrs.has(e.pointerId)){
       const dx=x-pan.x;if(Math.abs(dx)>4||Math.abs(y-pan.y)>4)pan.moved=true;
-      if(pan.moved&&opt.scroll){const s0=PW()/(pan.to-pan.from),dl=dx/s0;setRange(pan.from-dl,pan.to-dl);if(pan.touch&&xh)setXh(null);
+      if(pan.moved&&opt.scroll){if(scales.right.auto!==false){scales.right.auto=false;scales.right.man={lo:pan.lo,hi:pan.hi}}const s0=PW()/(pan.to-pan.from),dl=dx/s0;setRange(pan.from-dl,pan.to-dl);if(pan.touch&&xh)setXh(null);
         const sc=scales.right;if(sc.auto===false){const sc=scales.right,ph=PH(),t=sc.m.top*ph,b=ph*(1-sc.m.bottom),dp=(y-pan.y)/(b-t)*(pan.hi-pan.lo);sc.man={lo:pan.lo+dp,hi:pan.hi+dp};inval()}}
       if(!pan.touch)setXh(x,y);return;
     }
@@ -771,6 +771,8 @@ gLinkMore:['Додай Google, щоб входити на інших прист�
 gSigned:['Вхід через Google виконано ✅','Signed in with Google ✅','Вход через Google выполнен ✅'],
 privacy:['Політика конфіденційності','Privacy policy','Политика конфиденциальности'],
 propFirms:['Проп-фірми (челендж із платою за участь)','Prop firms (paid challenge)','Проп-фирмы (челлендж с платой за участие)','Firmy prop (płatne wyzwanie)','Prop-Firmen (kostenpflichtige Challenge)','Firmas de fondeo (reto de pago)','Sociétés de prop (challenge payant)','Mesas proprietárias (desafio pago)','Prop firmaları (ücretli challenge)','自营交易公司（付费挑战）'],
+snapSaved:['Знімок збережено в «Завантаження»','Snapshot saved to Downloads','Снимок сохранён в «Загрузки»'],
+snapSavedIos:['Знімок збережено: Файли → Завантаження','Snapshot saved: Files → Downloads','Снимок сохранён: Файлы → Загрузки'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -2063,8 +2065,10 @@ $('#snb').onclick=async()=>{
   g.textAlign='right';g.fillText(new Date().toLocaleString(LANGS[LI][2],{timeZone:S.tz||undefined,dateStyle:'medium',timeStyle:'short'}),Wd-10,Hd+15);
   const blob=await new Promise(res=>c.toBlob(res,'image/png'));if(!blob)return;
   const name=`FreeChart_${lbl(S.sym).replace(/[^A-Za-z0-9]/g,'')}_${S.tf}.png`,file=new File([blob],name,{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'FreeChart'});return}}catch(e){if(e&&e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(tx('snapDone'));
+  const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const a=document.createElement('a');a.download=name;
+  if(iOS){a.href=c.toDataURL('image/png')}else{a.href=URL.createObjectURL(blob);setTimeout(()=>URL.revokeObjectURL(a.href),8000)}
+  document.body.appendChild(a);a.click();a.remove();toast(tx(iOS?'snapSavedIos':'snapSaved'));
 };
 
 // --- server: Telegram alerts, sync (stage 3)
