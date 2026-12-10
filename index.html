@@ -128,6 +128,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <button class="sym" id="symb" data-i18n-t="symSearch"><span id="sym">BTC/USDT</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="margin-left:4px;opacity:.7"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><button class="st" id="favb" title="Додати в обране" aria-label="Додати в обране"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
     <button class="st" id="cmpb" data-i18n-t="compare"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v7M6.5 10h7"/></svg></button><span class="px num" id="px">—</span>
     <span class="chg num" id="chg"></span>
+    <button id="trb" hidden data-i18n="trade">Торгувати</button>
     <span id="cmpl" hidden><b id="cmpn"></b><span id="cmpv" class="num"></span><button id="cmpx" data-i18n-t="cmpOff">✕</button></span>
     <span class="ohlc num" id="ohlc"></span>
   </div>
@@ -168,6 +169,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 </div>
 <div id="toast" role="status"></div>
 <div id="lyp" hidden><div class="fph" data-i18n="layouts">Розкладки</div><form id="lyf"><input id="lyn" maxlength="40" data-i18n-ph="layName" autocomplete="off"><button data-i18n="saveLay">Зберегти</button></form><div id="lylist"></div><p class="lyh" data-i18n="layHint"></p></div>
+<div id="trp" hidden><div class="fph" data-i18n="tradeOn">Торгувати на</div><div id="trl"></div><p class="lyh" data-i18n="refNote"></p></div>
 <div id="favp" hidden><div class="fph" data-i18n="fav">Обране</div><div id="list"></div></div>
 <div id="tfo" aria-hidden="true"></div>
 <style>
@@ -233,6 +235,13 @@ body{display:flex;flex-direction:column;height:100dvh}
 #split::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
 #split i{position:relative;width:44px;height:5px;border-radius:3px;background:var(--line);transition:background .15s}#split:hover i,#split.on i{background:var(--acc)}
 #split[hidden]{display:none}
+
+.info #trb{pointer-events:auto;border:1px solid var(--line);background:var(--bg);color:var(--accT);font:600 12px "IBM Plex Sans",sans-serif;border-radius:6px;padding:3px 8px;cursor:pointer;text-shadow:none}
+#trb[hidden]{display:none}
+#trp{position:fixed;z-index:25;width:min(300px,calc(100vw - 30px));background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 0}
+#trp[hidden]{display:none}
+#trl a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+#trl a:hover{background:var(--sel)}#trl a small{color:var(--mute);font-weight:400}
 
 #lyp{position:fixed;z-index:25;width:min(320px,calc(100vw - 60px));max-height:min(70vh,520px);overflow-y:auto;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 0}
 #lyp[hidden]{display:none}
@@ -345,8 +354,9 @@ body.fs .top{display:none!important}
     <ul id="alist"></ul>
     <p data-i18n="alertNote"></p>
   </div>
+  <h4 data-i18n="tgTitle" id="tgh" hidden>Telegram і синхронізація</h4><div class="al" id="tgs" hidden></div>
   <h4 data-i18n="support">Підтримка</h4><div id="sup"></div>
-  <h4 data-i18n="about">Про сайт</h4><p class="abt">FreeChart © 2026</p>
+  <h4 data-i18n="about">Про сайт</h4><p class="abt">FreeChart © 2026</p><p class="abt" style="font-size:13px;margin-top:4px"><a href="grafiky.html">Графіки онлайн</a> · <a href="charts.html">Live charts</a></p><p class="abt" data-i18n="disclaimer" style="font-size:12px;color:var(--mute);margin-top:4px"></p>
   <button id="setx" data-i18n="close">Закрити</button>
 </div></div>
 
@@ -727,6 +737,28 @@ compare:['Порівняти з іншою парою','Compare with another sym
 cmpOff:['Прибрати порівняння','Remove comparison','Убрать сравнение','Usuń porównanie','Vergleich entfernen','Quitar comparación','Retirer la comparaison','Remover comparação','Karşılaştırmayı kaldır','移除比较'],
 cmpTf:['Для {s} без ключа Twelve Data є лише денні дані — перемкни графік на 1Д','{s} has only daily data without a Twelve Data key — switch the chart to 1D','Для {s} без ключа Twelve Data есть только дневные данные — переключи график на 1Д'],
 cmpNo:['Немає спільних свічок для порівняння','No overlapping candles to compare','Нет общих свечей для сравнения'],
+tgTitle:['Telegram і синхронізація','Telegram & sync','Telegram и синхронизация'],
+tgText:['Підключи Telegram, і алерти приходитимуть 24/7, навіть коли сайт закритий. Малюнки, розкладки й налаштування стануть однаковими на телефоні й комп\'ютері: на іншому пристрої теж натисни «Підключити Telegram».','Connect Telegram to get alerts 24/7, even when the site is closed. Drawings, layouts and settings become the same on your phone and computer: tap “Connect Telegram” on the other device too.','Подключи Telegram, и алерты будут приходить 24/7, даже когда сайт закрыт. Рисунки, раскладки и настройки станут одинаковыми на телефоне и компьютере: на другом устройстве тоже нажми «Подключить Telegram».'],
+tgConnect:['Підключити Telegram','Connect Telegram','Подключить Telegram'],
+tgWait:['Відкрий бота в Telegram і натисни «Start» — я чекаю підтвердження…','Open the bot in Telegram and tap “Start” — waiting for confirmation…','Открой бота в Telegram и нажми «Start» — жду подтверждения…'],
+tgOk:['✅ Підключено: {n}. Алерти приходять у Telegram, дані синхронізуються.','✅ Connected: {n}. Alerts go to Telegram, data is synced.','✅ Подключено: {n}. Алерты приходят в Telegram, данные синхронизируются.'],
+tgBlocked:['Бот не може писати тобі — відкрий його в Telegram і натисни «Start».','The bot can’t message you — open it in Telegram and tap “Start”.','Бот не может писать тебе — открой его в Telegram и нажми «Start».'],
+tgOff:['Відключити','Disconnect','Отключить'],
+tgSync:['Синхронізувати зараз','Sync now','Синхронизировать сейчас'],
+tgSynced:['Синхронізовано','Synced','Синхронизировано'],
+tgLinked:['Telegram підключено ✅','Telegram connected ✅','Telegram подключён ✅'],
+tgErr:['Сервер недоступний, спробуй пізніше','Server is unavailable, try later','Сервер недоступен, попробуй позже'],
+tgPulled:['Дані з іншого пристрою завантажено','Data from another device loaded','Данные с другого устройства загружены'],
+disclaimer:['Інформація на сайті не є фінансовою чи інвестиційною порадою. Торгівля пов\'язана з ризиком втрати коштів.','Information on this site is not financial or investment advice. Trading involves the risk of losing money.','Информация на сайте не является финансовой или инвестиционной рекомендацией. Торговля связана с риском потери средств.','Informacje na stronie nie są poradą finansową ani inwestycyjną. Handel wiąże się z ryzykiem utraty środków.','Die Informationen auf dieser Seite sind keine Finanz- oder Anlageberatung. Trading birgt das Risiko von Verlusten.','La información del sitio no es asesoramiento financiero ni de inversión. Operar implica riesgo de pérdidas.','Les informations du site ne constituent pas un conseil financier ou d’investissement. Le trading comporte un risque de perte.','As informações do site não são aconselhamento financeiro ou de investimento. Negociar envolve risco de perda.','Sitedeki bilgiler finansal veya yatırım tavsiyesi değildir. İşlem yapmak para kaybı riski taşır.','本站信息不构成金融或投资建议。交易存在亏损风险。'],
+trade:['Торгувати','Trade','Торговать','Handluj','Handeln','Operar','Trader','Negociar','İşlem yap','交易'],
+tradeOn:['Торгувати на','Trade on','Торговать на','Handluj na','Handeln bei','Operar en','Trader sur','Negociar na','Şurada işlem yap','交易平台'],
+refNote:['Партнерські посилання: вони підтримують FreeChart безкоштовним. Не є фінансовою порадою.','Partner links: they keep FreeChart free. Not financial advice.','Партнёрские ссылки: они поддерживают FreeChart бесплатным. Не является финансовой рекомендацией.'],
+signals:['Сигнали FreeChart','FreeChart signals','Сигналы FreeChart'],
+sigHint:['Сигнали торгового бота для цієї пари: стрілка входу, стоп і тейк. Не є фінансовою порадою.','Trading bot signals for this pair: entry arrow, stop and take. Not financial advice.','Сигналы торгового бота для этой пары: стрелка входа, стоп и тейк. Не является финансовой рекомендацией.'],
+sigNone:['Для цієї пари поки немає сигналів','No signals for this pair yet','Для этой пары пока нет сигналов'],
+sigCount:['Скільки сигналів показувати','Signals to show','Сколько сигналов показывать'],
+buyColor:['Колір BUY','BUY color','Цвет BUY'],
+sellColor:['Колір SELL','SELL color','Цвет SELL'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -797,8 +829,8 @@ const FXC='EUR USD GBP JPY CHF AUD CAD NZD PLN UAH CZK HUF SEK NOK DKK TRY CNY H
 const FX_ALL=[];FXC.forEach(a=>FXC.forEach(b=>{if(a!==b)FX_ALL.push(a+'/'+b)}));
 let CRYPTO='BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT ADAUSDT TRXUSDT TONUSDT AVAXUSDT LINKUSDT DOTUSDT LTCUSDT SHIBUSDT PEPEUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT UNIUSDT ATOMUSDT ETCUSDT XLMUSDT FILUSDT ETHBTC BTCEUR ETHEUR'.split(' ');
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day','1w':'1week'};
-const IPD={ema20:{p:20,c:'#f7c948'},ema50:{p:50,c:'#ab47bc'},sma200:{p:200,c:'#42a5f5'},bb:{p:20,m:2,c:'#78909c'},vol:{},rsi:{p:14,hi:70,lo:30,c:'#ab47bc'},macd:{f:12,s:26,g:9,c:'#2962ff',c2:'#f7c948'},fract:{n:2,up:'#26a69a',dn:'#ef5350'},stoch:{k:14,sm:3,d:3,hi:80,lo:20,c:'#2962ff',c2:'#ff9800'},atr:{p:14,c:'#ef5350'},vwap:{c:'#e040fb'},ichi:{t:9,k:26,b:52,sh:26,tc:'#2962ff',kc:'#b71c1c',ch:true,cu:'#26a69a',cd:'#ef5350'},vp:{rows:24,w:28,c:'#5c7ca3',c2:'#f7c948'},sess:{asia:true,as:'00:00',ae:'09:00',ac:'#f7c948',lon:true,ls:'07:00',le:'16:00',lc:'#2962ff',ny:true,ns:'12:00',ne:'21:00',nc:'#ef5350'}};
-let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,upC:'#26a69a',dnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
+const IPD={ema20:{p:20,c:'#f7c948'},ema50:{p:50,c:'#ab47bc'},sma200:{p:200,c:'#42a5f5'},bb:{p:20,m:2,c:'#78909c'},vol:{},rsi:{p:14,hi:70,lo:30,c:'#ab47bc'},macd:{f:12,s:26,g:9,c:'#2962ff',c2:'#f7c948'},fract:{n:2,up:'#26a69a',dn:'#ef5350'},stoch:{k:14,sm:3,d:3,hi:80,lo:20,c:'#2962ff',c2:'#ff9800'},atr:{p:14,c:'#ef5350'},vwap:{c:'#e040fb'},ichi:{t:9,k:26,b:52,sh:26,tc:'#2962ff',kc:'#b71c1c',ch:true,cu:'#26a69a',cd:'#ef5350'},vp:{rows:24,w:28,c:'#5c7ca3',c2:'#f7c948'},sig:{n:20,cb:'#26a69a',cs:'#ef5350'},sess:{asia:true,as:'00:00',ae:'09:00',ac:'#f7c948',lon:true,ls:'07:00',le:'16:00',lc:'#2962ff',ny:true,ns:'12:00',ne:'21:00',nc:'#ef5350'}};
+let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,sig:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,upC:'#26a69a',dnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
   list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
   fxList:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','EUR/GBP','USD/PLN','USD/UAH','EUR/UAH']};
 try{const s=JSON.parse(localStorage.getItem('freechart')||'{}');S={...S,...s,ind:{...S.ind,...(s.ind||{})}}}catch(e){}
@@ -808,10 +840,17 @@ if(!('rsi' in (JSON.parse(localStorage.getItem('freechart')||'{}').ind||{}))){S.
 for(const k in IPD)S.ip[k]={...IPD[k],...(S.ip[k]||{})};
 const P=k=>S.ip[k];
 if(!Array.isArray(S.fav))S.fav=[...S.list,...S.fxList.slice(0,6)];
-const save=()=>{try{localStorage.setItem('freechart',JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem('freechart',JSON.stringify(S))}catch(e){}if(window.fcDirty)fcDirty()};
+// FreeChart server (Railway). Empty = server features off.
+const API_DEFAULT='https://freechart-server-production.up.railway.app';
+const API=(()=>{try{return(localStorage.getItem('fc_api')||API_DEFAULT).trim().replace(/\/$/,'')}catch(e){return API_DEFAULT}})();
+const tdOn=()=>!!(S.tdKey||API);
+const tdURL=(path,params)=>{const q=new URLSearchParams(params).toString();return S.tdKey?`https://api.twelvedata.com/${path}?${q}&apikey=${encodeURIComponent(S.tdKey)}`:`${API}/api/td/${path}?${q}`};
 
 let LIVE=true,fxT=null,fxAt=0,bars=[],ws=null,demoT=null,listT=null,key='',lastPrice=null,rq=0,drawMode=false,demoN=0,prec=2;
-let lines=[],alerts=[],objs=[],guides=[];
+let lines=[],alerts=[],objs=[],guides=[];try{alerts=JSON.parse(localStorage.getItem('freechart_alerts')||'[]').filter(a=>a&&a.sym&&a.price>0)}catch(e){}
+const saveA=()=>{try{localStorage.setItem('freechart_alerts',JSON.stringify(alerts))}catch(e){}};
+const rnd36=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const W={};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),4000)};
@@ -947,22 +986,23 @@ function redrawLines(){
 
 
 function renderAlerts(){
-  $('#alist').innerHTML=alerts.map((a,i)=>`<li class="${a.hit?'hit':''}"><span class="num">${esc(lbl(a.sym))} · ${esc(fmt(a.price,precOf(a.price,a.sym)))}</span><button class="chip x" data-a="${i}" aria-label="${tx('del')}">✕</button></li>`).join('')||`<li style="color:var(--mute)">${tx('noAlerts')}</li>`;
+  $('#alist').innerHTML=alerts.map((a,i)=>`<li class="${a.hit?'hit':''}"><span class="num">${esc(lbl(a.sym))} ${a.dir==='down'?'≤':'≥'} ${esc(fmt(a.price,precOf(a.price,a.sym)))}${a.srv?' <span title="Telegram" style="color:var(--accT)">✈</span>':''}${a.hit?' ✓':''}</span><button class="chip x" data-a="${i}" aria-label="${tx('del')}">✕</button></li>`).join('')||`<li style="color:var(--mute)">${tx('noAlerts')}</li>`;
 }
 $('#af').onsubmit=e=>{
   e.preventDefault();
   const v=parseFloat($('#ap').value.replace(',','.'));
   if(!(v>0)){toast(tx('enterPrice'));return}
-  alerts.push({sym:S.sym,price:v,hit:false});$('#ap').value='';renderAlerts();redrawLines();
+  const cp=bars.length?bars[bars.length-1].close:v,a={id:rnd36(),sym:S.sym,price:v,dir:v>=cp?'up':'down',hit:false};
+  alerts.push(a);saveA();$('#ap').value='';renderAlerts();redrawLines();if(window.fcAlertAdd)fcAlertAdd(a);
   toast(tx('alertAdded',{x:lbl(S.sym)+' '+fmt(v,precOf(v,S.sym))}));
   try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()}catch(err){}
 };
-$('#alist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;alerts.splice(+b.dataset.a,1);renderAlerts();redrawLines()};
+$('#alist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const[a]=alerts.splice(+b.dataset.a,1);saveA();renderAlerts();redrawLines();if(a&&window.fcAlertDel)fcAlertDel(a)};
 function checkAlerts(p){
   if(lastPrice!=null)alerts.forEach(a=>{
     if(a.sym!==S.sym||a.hit)return;
     if((lastPrice<a.price&&p>=a.price)||(lastPrice>a.price&&p<=a.price)){
-      a.hit=true;const t=tx('crossed',{s:lbl(a.sym),x:fmt(a.price,precOf(a.price,a.sym))});toast(t);
+      a.hit=true;saveA();const t=tx('crossed',{s:lbl(a.sym),x:fmt(a.price,precOf(a.price,a.sym))});toast(t);
       try{if(Notification.permission==='granted')new Notification('FreeChart',{body:t})}catch(err){}
       renderAlerts();redrawLines();
     }
@@ -995,7 +1035,7 @@ const SW=['#2962ff','#f7c948','#26a69a','#ef5350','#ab47bc','#e7eaf0'];
 const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,'#089981'],[.786,'#00bcd4'],[1,'#787b86']];
 const HINT={trend:'hTrend',hline:'hHline',pen:'hPen',poly:'hPoly',rect:'hRect',fib:'hFib',long:'hPos',short:'hPos'};
 let D={};try{D=JSON.parse(localStorage.getItem('freechart_draw')||'{}')}catch(e){}
-const saveD=()=>{try{localStorage.setItem('freechart_draw',JSON.stringify(D))}catch(e){}};
+const saveD=()=>{try{localStorage.setItem('freechart_draw',JSON.stringify(D))}catch(e){}if(window.fcDirty)fcDirty()};
 const cur=()=>D[S.sym]||(D[S.sym]=[]);
 let hov=null,tool='cursor',draft=null,sel=null,drag=null,downAt=null,penDown=false,wipeArm=0;
 const sec=()=>TF[S.tf];
@@ -1201,16 +1241,37 @@ function drawOne(d,on){
 }
 const draftIs=d=>d===draft;
 function drawInd(){
-  if(!SB.length&&!FR.length&&!ICH&&!S.ind.vp)return;
+  if(!SB.length&&!FR.length&&!ICH&&!S.ind.vp&&!(S.ind.sig&&SIG.length))return;
   const s=Math.abs((ts.logicalToCoordinate(1)??1)-(ts.logicalToCoordinate(0)??0))||6,vr=ts.getVisibleLogicalRange(),lo=vr.from-2,hi=vr.to+2;
   ctx.font='600 10.5px "IBM Plex Sans",sans-serif';ctx.textBaseline='bottom';ctx.textAlign='left';
   for(const b of SB){if(b.i1<lo||b.i0>hi)continue;const x0=ts.logicalToCoordinate(b.i0)-s/2,x1=ts.logicalToCoordinate(b.i1)+s/2,y0=Y(b.hi),y1=Y(b.lo);if(y0==null||y1==null)continue;
     ctx.fillStyle=hexA(b.col,.1);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeStyle=hexA(b.col,.55);ctx.lineWidth=1;ctx.setLineDash([]);ctx.strokeRect(x0+.5,y0+.5,x1-x0-1,y1-y0-1);
     if(x1-x0>40){ctx.fillStyle=b.col;ctx.fillText(tx(b.lab).split(' (')[0],x0+3,y0-2)}}
-  if(ICH)drawIchi(lo,hi);if(S.ind.vp)drawVP(lo,hi);
+  if(ICH)drawIchi(lo,hi);if(S.ind.vp)drawVP(lo,hi);if(S.ind.sig&&SIG.length)drawSig(lo,hi);
   const f=P('fract'),sz=Math.max(3,Math.min(6,s*.35));
   for(const q of FR){if(q.i<lo||q.i>hi)continue;const x=ts.logicalToCoordinate(q.i),y=Y(q.p);if(x==null||y==null)continue;ctx.fillStyle=q.up?f.up:f.dn;ctx.beginPath();
     if(q.up){const yy=y-6;ctx.moveTo(x,yy-sz*1.6);ctx.lineTo(x-sz,yy);ctx.lineTo(x+sz,yy)}else{const yy=y+6;ctx.moveTo(x,yy+sz*1.6);ctx.lineTo(x-sz,yy);ctx.lineTo(x+sz,yy)}ctx.fill()}
+}
+let SIG=[],sigK='',sigT=null;
+async function sigLoad(){
+  clearInterval(sigT);sigT=null;if(!API||!S.ind.sig){SIG=[];return}
+  const k=S.sym;sigK=k;
+  const go=async()=>{try{const j=await getJSON(`${API}/api/signals?sym=${encodeURIComponent(S.sym)}`);if(sigK===k)SIG=j.signals||[]}catch(e){}};
+  await go();if(sigK===k&&!SIG.length)toast(tx('sigNone'));sigT=setInterval(go,60000);
+}
+function drawSig(lo,hi){
+  const q=P('sig'),list=SIG.slice(-Math.max(1,+q.n||20)),T=bars.map(b=>b.time);
+  const idx=t=>{t=t/1000;let a=0,b=T.length-1;if(t<T[0])return -1;while(a<b){const m=(a+b+1)>>1;if(T[m]<=t)a=m;else b=m-1}return a};
+  ctx.font='600 11px "IBM Plex Sans",sans-serif';ctx.textAlign='center';
+  list.forEach((x,j)=>{
+    const i=idx(x.time);if(i<0||i<lo-2||i>hi+2&&j<list.length-1)return;const X0=ts.logicalToCoordinate(i),buy=x.side==='buy',c=buy?q.cb:q.cs,b=bars[i];if(X0==null)return;
+    const y=buy?Y(b.low):Y(b.high);if(y==null)return;const yy=buy?y+10:y-10,d=buy?1:-1;
+    ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(X0,yy);ctx.lineTo(X0-7,yy+12*d);ctx.lineTo(X0-2.5,yy+12*d);ctx.lineTo(X0-2.5,yy+20*d);ctx.lineTo(X0+2.5,yy+20*d);ctx.lineTo(X0+2.5,yy+12*d);ctx.lineTo(X0+7,yy+12*d);ctx.closePath();ctx.fill();
+    ctx.textBaseline=buy?'top':'bottom';ctx.fillText((buy?'BUY ':'SELL ')+fmt(x.price),X0,yy+23*d);
+    if(j===list.length-1){const xr=PW,ln=(p,col)=>{const yv=Y(p);if(yv==null)return;ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(X0,yv);ctx.lineTo(xr,yv);ctx.stroke();ctx.setLineDash([])};
+      ln(x.price,hexA(c,.8));if(x.sl)ln(x.sl,'#ef5350');if(x.tp)ln(x.tp,'#26a69a');
+      ctx.textAlign='right';ctx.textBaseline='bottom';[[x.sl,'SL','#ef5350'],[x.tp,'TP','#26a69a']].forEach(([p,t,col])=>{if(!p)return;const yv=Y(p);if(yv==null)return;ctx.fillStyle=col;ctx.fillText(t+' '+fmt(p),xr-4,yv-2)});ctx.textAlign='center'}
+  });
 }
 function drawIchi(lo,hi){
   const q=P('ichi'),{t,k,a,b,sh}=ICH,X1=i=>ts.logicalToCoordinate(i),n=bars.length;
@@ -1522,14 +1583,14 @@ async function ecbDaily(a,b){
   return pts.map((x,i)=>{const o=i?pts[i-1].v:x.v;return{time:x.time,open:o,close:x.v,high:Math.max(o,x.v),low:Math.min(o,x.v),volume:0}});
 }
 async function tdSeries(sym,tf,n){
-  const j=await getJSON(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(isSt(sym)?sym.slice(2):sym)}&interval=${TDI[tf]}&outputsize=${n}&timezone=UTC&apikey=${encodeURIComponent(S.tdKey)}`);
+  const j=await getJSON(tdURL('time_series',{symbol:isSt(sym)?sym.slice(2):sym,interval:TDI[tf],outputsize:n,timezone:'UTC'}));
   if(j.status!=='ok')throw new UserErr('Twelve Data: '+(j.message||tx('tdErr')));
   return j.values.slice().reverse().map(v=>({time:Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close,volume:+(v.volume||0)}));
 }
 async function fetchBars(){
-  if(isSt(S.sym)){if(!S.tdKey)throw new UserErr(tx('needKey',{s:lbl(S.sym)}));return tdSeries(S.sym,S.tf,600)}
+  if(isSt(S.sym)){if(!tdOn())throw new UserErr(tx('needKey',{s:lbl(S.sym)}));return tdSeries(S.sym,S.tf,600)}
   if(isFx(S.sym)){
-    if(S.tdKey)return tdSeries(S.sym,S.tf,600);
+    if(tdOn())return tdSeries(S.sym,S.tf,600);
     const [a,b]=S.sym.split('/');
     if(!ECB.has(a)||!ECB.has(b))throw new UserErr(tx('needKey',{s:S.sym}));
     if(S.tf!=='1d'&&S.tf!=='1w'){toast(tx('dailyOnly'));S.tf='1d'}
@@ -1547,7 +1608,7 @@ function startFeed(){
   const k=key;
   if(!LIVE){demoT=setInterval(demoTick,1000);return}
   if(isTD(S.sym)){
-    if(S.tdKey)fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},120000);
+    if(tdOn())fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},120000);
     return;
   }
   try{
@@ -1566,7 +1627,7 @@ function tick(b){
 }
 function setStatus(){
   const st=$('#st');st.className='status '+(LIVE?'live':'demo');
-  $('#stx').textContent=tx(!LIVE?'demo':isSt(S.sym)?'stTd':!isFx(S.sym)?'live':S.tdKey?'fxTd':'fxEcb');
+  $('#stx').textContent=tx(!LIVE?'demo':isSt(S.sym)?'stTd':!isFx(S.sym)?'live':tdOn()?'fxTd':'fxEcb');
   $('#note').hidden=LIVE;
 }
 async function load(prev){
@@ -1594,10 +1655,11 @@ async function load(prev){
   fitAxis();
   recalc();applyView();setHeader();setStatus();
   main.timeScale().setVisibleLogicalRange({from:bars.length-140,to:bars.length+6});
-  updFavBtn();
+  updFavBtn();if(typeof updTrade==='function')updTrade();
   sel=null;updSel();
   save();renderList();renderAlerts();startFeed();
   if(typeof cmpLoad==='function')cmpLoad();
+  if(typeof sigLoad==='function'&&S.ind.sig)sigLoad();
   return true;
 }
 
@@ -1624,8 +1686,8 @@ async function refreshFx(){
     FL.forEach(s=>{const[a,b]=s.split('/');if(r1[a]&&r1[b]&&r0[a]&&r0[b]){const p=r1[b]/r1[a];W[s]={p,c:(p/(r0[b]/r0[a])-1)*100}}});
   }
   const other=[...FL.filter(s=>s.split('/').some(c=>!ECB.has(c))),...new Set([...S.fav.filter(isSt),...(isSt(S.sym)?[S.sym]:[])])].map(s=>isSt(s)?s.slice(2):s);
-  if(S.tdKey&&other.length){
-    let j=await getJSON(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(other.join(','))}&apikey=${encodeURIComponent(S.tdKey)}`);
+  if(tdOn()&&other.length){
+    let j=await getJSON(tdURL('quote',{symbol:other.join(',')}));
     if(j.symbol)j={[j.symbol]:j};
     Object.values(j).forEach(q=>{if(q&&q.symbol&&q.close){const k=q.symbol.includes('/')?q.symbol:'S:'+q.symbol;W[k]={p:+q.close,c:+q.percent_change}}});
   }
@@ -1697,7 +1759,7 @@ function showRes(){
   $('#res').innerHTML=resList.map((s,i)=>{const[a,q]=short(s);return `<div class="ri ${i===resAct?'act':''}" data-pick="${esc(s)}"><span><b>${esc(a)}</b>${q?`<small>/${esc(q)}</small>`:''}${isSt(s)&&tdRes.find(x=>x.s===s)?`<small style="display:block;font-size:11px">${esc(tdRes.find(x=>x.s===s).n)}</small>`:''}</span>${W[s]&&W[s].p!=null?`<span class="num" style="font-size:12px;text-align:right">${esc(fmt(W[s].p,precOf(W[s].p,s)))}<br><span style="color:${W[s].c>=0?'var(--up)':'var(--down)'}">${(W[s].c>=0?'+':'')+W[s].c.toFixed(2)}%</span></span>`:`<span class="k">${tx({st:'stock',cm:'comm',fx:'forex',cr:'crypto'}[typeOf(s)])}</span>`}<button class="st ${isFav(s)?'on':''}" data-star="${esc(s)}" aria-label="${tx('fav')}">${isFav(s)?STAR:STARO}</button></div>`}).join('')||`<div class="ri"><span class="none">${tx('nothing')}</span></div>`;
   searchOpen=true;
 }
-function renderSCats(){$('#scats').innerHTML=[['all','catAll'],['cr','crypto'],['fx','forex'],['st','stocks'],['cm','comm']].map(([k,l])=>`<button data-sc="${k}" class="${sCat===k?'on':''}">${esc(tx(l))}</button>`).join('');const nk=(sCat==='st'||sCat==='cm')&&!S.tdKey;$('#sknote').hidden=!nk;if(nk)$('#sknote').textContent=tx('stNeedKey')}
+function renderSCats(){$('#scats').innerHTML=[['all','catAll'],['cr','crypto'],['fx','forex'],['st','stocks'],['cm','comm']].map(([k,l])=>`<button data-sc="${k}" class="${sCat===k?'on':''}">${esc(tx(l))}</button>`).join('');const nk=(sCat==='st'||sCat==='cm')&&!tdOn();$('#sknote').hidden=!nk;if(nk)$('#sknote').textContent=tx('stNeedKey')}
 $('#scats').onclick=e=>{const b=e.target.closest('[data-sc]');if(!b)return;sCat=b.dataset.sc;resAct=0;renderSCats();showRes()};
 function closeRes(){$('#symp').hidden=true;searchOpen=false;setTimeout(()=>{symTarget=-1},0)}
 function openSym(){$('#q').value='';resAct=0;renderSCats();$('#symp').hidden=false;showRes();if(matchMedia('(hover:hover)').matches)setTimeout(()=>$('#q').focus(),30)}
@@ -1764,6 +1826,7 @@ const IND={
   vp:{n:()=>tx('vprof'),k:'volume profile vp poc об\'ємний профіль объемный профиль обсяг',ps:[['rows','rows','num',6,80],['w','widthPct','num',10,60],['c','color','color'],['c2','pocC','color']],hint:'vpHint'},
   stoch:{n:p=>`Stochastic ${p.k}, ${p.sm}, ${p.d}`,k:'stochastic стохастик осцилятор',ps:[['k','kPer','num',1,100],['sm','kSm','num',1,20],['d','dPer','num',1,20],['hi','upper','num',50,100],['lo','lower','num',0,50],['c','color','color'],['c2','color2','color']]},
   atr:{n:p=>'ATR '+p.p,k:'atr average true range волатильність волатильность',ps:[['p','period','num',1,100],['c','color','color']]},
+  sig:{n:()=>tx('signals'),k:'signals сигнали сигналы bot бот buy sell',ps:[['n','sigCount','num',1,100],['cb','buyColor','color'],['cs','sellColor','color']],hint:'sigHint'},
   sess:{n:()=>tx('sessions'),k:'sessions asia london new york tokyo сесії сессии',ps:[['asia','asia','bool'],['as','start','time'],['ae','end','time'],['ac','color','color'],['lon','london','bool'],['ls','start','time'],['le','end','time'],['lc','color','color'],['ny','newyork','bool'],['ns','start','time'],['ne','end','time'],['nc','color','color']],hint:'sessIntraday'}
 };
 let openCfg=null;
@@ -1779,7 +1842,7 @@ function indRow(id){
   return h;
 }
 function renderInd(){
-  const q=$('#iq').value.trim().toLowerCase(),ids=Object.keys(IND);
+  const q=$('#iq').value.trim().toLowerCase(),ids=Object.keys(IND).filter(id=>id!=='sig'||API);
   if(q){const m=ids.filter(id=>(IND[id].n(P(id))+' '+IND[id].k).toLowerCase().includes(q));$('#ilist').innerHTML=m.map(indRow).join('')||`<p class="ih">${esc(tx('nothing'))}</p>`;return}
   const fav=S.ifav.filter(id=>IND[id]),rest=ids.filter(id=>!fav.includes(id));
   $('#ilist').innerHTML=(fav.length?`<div class="ih">${esc(tx('favInd'))}</div>`+fav.map(indRow).join(''):'')+`<div class="ih">${esc(tx('allInd'))}</div>`+rest.map(indRow).join('');
@@ -1788,6 +1851,7 @@ function setInd(id,on){
   S.ind[id]=on;
   if(on&&SUBS.includes(id)){const o=SUBS.filter(x=>x!==id&&S.ind[x]);if(o.length){o.forEach(x=>S.ind[x]=false);toast(tx('subOne'))}}
   if(on&&id==='sess'&&TF[S.tf]>=86400)toast(tx('sessIntraday'));
+  if(id==='sig')sigLoad();
   save();recalc();applyView();renderInd();
 }
 $('#indb').onclick=()=>{openCfg=null;$('#iq').value='';renderInd();$('#indp').hidden=false};
@@ -1828,7 +1892,7 @@ function applyLang(){
   $('#langs').innerHTML=LANGS.map((l,i)=>`<button data-lang="${l[0]}" class="${i===LI?'on':''}" lang="${l[0]}">${l[1]}</button>`).join('');
   const sp=[];if(SUPPORT.telegram)sp.push(`<a href="https://t.me/${esc(SUPPORT.telegram)}">Telegram @${esc(SUPPORT.telegram)}</a>`);if(SUPPORT.email)sp.push(`<a href="mailto:${esc(SUPPORT.email)}">${esc(SUPPORT.email)}</a>`);
   $('#sup').innerHTML=sp.length?`<p>${tx('supportText')}</p><p style="margin-top:6px">${sp.join('<br>')}</p>`:`<p>${tx('supportSoon')}</p>`;
-  fillTz();if(!$('#indp').hidden)renderInd();if(typeof renderToolbar==='function'){renderToolbar();if(!$('#drp').hidden)renderDraw()}
+  fillTz();if(typeof renderTg==='function')renderTg();if(!$('#indp').hidden)renderInd();if(typeof renderToolbar==='function'){renderToolbar();if(!$('#drp').hidden)renderDraw()}
   if(bars.length){setStatus();setHeader();redrawLines()}if(typeof mpRestyle==='function')mpRestyle();renderList();renderAlerts();updFavBtn();updTf();if(sel)updSel();
 }
 
@@ -1838,9 +1902,9 @@ if(![1,2,4].includes(S.lay))S.lay=1;
 if(!Array.isArray(S.mp)||S.mp.length<3)S.mp=[{sym:'ETHUSDT',tf:'1h'},{sym:'EUR/USD',tf:'1d'},{sym:'SOLUSDT',tf:'1h'}];
 const MP=[];
 async function mpFetch(sym,tf){
-  if(isSt(sym)){if(!S.tdKey)throw new UserErr(tx('needKey',{s:lbl(sym)}));return{b:await tdSeries(sym,tf,300),tf}}
+  if(isSt(sym)){if(!tdOn())throw new UserErr(tx('needKey',{s:lbl(sym)}));return{b:await tdSeries(sym,tf,300),tf}}
   if(isFx(sym)){
-    if(S.tdKey)return{b:await tdSeries(sym,tf,300),tf};
+    if(tdOn())return{b:await tdSeries(sym,tf,300),tf};
     const[a,b]=sym.split('/');if(!ECB.has(a)||!ECB.has(b))throw new UserErr(tx('needKey',{s:sym}));
     if(tf!=='1d'&&tf!=='1w')tf='1d';const d=await ecbDaily(a,b);return{b:tf==='1w'?weekly(d):d,tf};
   }
@@ -1857,7 +1921,7 @@ function mkPane(i){
   const ls=ch.addLineSeries({color:'#2962ff',lineWidth:2});
   const p={i,el,ch,cs,ls,bars:[],key:'',n:0,ws:null,t:null,prec:2};
   el.querySelector('.ms').onclick=()=>{symTarget=i;openSym()};
-  el.querySelector('.mt').onclick=()=>{const c=S.mp[i];let k=TFK[(TFK.indexOf(c.tf)+1)%TFK.length];if(isFx(c.sym)&&!S.tdKey)k=c.tf==='1d'?'1w':'1d';c.tf=k;save();loadPane(i)};
+  el.querySelector('.mt').onclick=()=>{const c=S.mp[i];let k=TFK[(TFK.indexOf(c.tf)+1)%TFK.length];if(isFx(c.sym)&&!tdOn())k=c.tf==='1d'?'1w':'1d';c.tf=k;save();loadPane(i)};
   el.querySelector('.msw').onclick=()=>swapPane(i);
   MP[i]=p;mpStyle(p);return p;
 }
@@ -1885,7 +1949,7 @@ function paneTick(p,k,b){
 function paneFeed(p,k){
   const c=S.mp[p.i];
   if(!LIVE){p.t=setInterval(()=>{const l=p.bars[p.bars.length-1];if(!l)return;const v=l.close*(1+(Math.random()-.5)*.0015);paneTick(p,k,{...l,close:v,high:Math.max(l.high,v),low:Math.min(l.low,v)})},1500);return}
-  if(isTD(c.sym)){if(S.tdKey)p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},120000);return}
+  if(isTD(c.sym)){if(tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},120000);return}
   try{p.ws=new WebSocket(`wss://stream.binance.com:9443/ws/${c.sym.toLowerCase()}@kline_${c.tf}`);
     p.ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m)paneTick(p,k,{time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
     p.ws.onclose=()=>{if(p.key===k)setTimeout(()=>{if(p.key===k&&!p.el.hidden)paneFeed(p,k)},3000)}}catch(e){}
@@ -1990,6 +2054,94 @@ $('#snb').onclick=async()=>{
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'FreeChart'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(tx('snapDone'));
 };
+
+// --- server: Telegram alerts, sync (stage 3)
+const UID=(()=>{try{let u=localStorage.getItem('fc_uid');if(!u||u.length<16){const a=new Uint8Array(18);crypto.getRandomValues(a);u='d'+Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('fc_uid',u)}return u}catch(e){return 'd'+rnd36()+rnd36()+rnd36()}})();
+let tgMe=null,tgWaitT=null,syncT=null,syncApplying=false,syncBusy=false;
+const SYNC_KEYS=['fav','lays','ifav','dfav','ip','ind','mp','lay','upC','dnC','theme','tz','lang','type','magnet','cmp','subH','fbPos'];
+const lts=()=>+(localStorage.getItem('fc_sync_ts')||0),setLts=t=>{try{localStorage.setItem('fc_sync_ts',String(t))}catch(e){}};
+async function api(method,path,body){
+  const r=await fetch(API+path,{method,headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}return j;
+}
+function renderTg(){
+  const box=$('#tgs');if(!API){box.hidden=$('#tgh').hidden=true;return}box.hidden=$('#tgh').hidden=false;
+  if(tgMe&&tgMe.linked)box.innerHTML=`<p>${esc(tx('tgOk',{n:tgMe.name||'Telegram'}))}</p>${tgMe.blocked?`<p style="color:var(--warn)">${esc(tx('tgBlocked'))}</p>`:''}<div class="sseg" style="margin-top:8px;gap:6px"><button id="tgsync" class="chip">${esc(tx('tgSync'))}</button><button id="tgoff" class="chip">${esc(tx('tgOff'))}</button></div>`;
+  else box.innerHTML=`<p>${esc(tx('tgText'))}</p><button id="tglink" style="margin-top:8px;width:100%;min-height:42px;border:0;border-radius:8px;background:#229ed9;color:#fff;font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">✈ ${esc(tx('tgConnect'))}</button>${tgWaitT?`<p style="margin-top:8px">${esc(tx('tgWait'))}</p>`:''}`;
+}
+async function tgCheck(){if(!API)return;try{tgMe=await api('GET','/api/me?uid='+UID)}catch(e){tgMe=null}renderTg();return tgMe}
+$('#tgs').addEventListener('click',async e=>{
+  if(e.target.closest('#tglink')){
+    const w=window.open('about:blank','_blank');
+    try{const j=await api('POST','/api/link',{uid:UID,lang:LANGS[LI][0]});if(w)w.location.href=j.url;else location.href=j.url}
+    catch(err){if(w)w.close();toast(tx('tgErr'));return}
+    clearInterval(tgWaitT);let n=0;tgWaitT=setInterval(async()=>{n++;const m=await tgCheck();if((m&&m.linked)||n>90){clearInterval(tgWaitT);tgWaitT=null;renderTg();if(m&&m.linked){toast(tx('tgLinked'));onLinked()}}},3000);renderTg();
+  }
+  if(e.target.closest('#tgoff')){try{await api('POST','/api/unlink',{uid:UID})}catch(err){}tgMe={linked:false};alerts.forEach(a=>a.srv=false);saveA();renderAlerts();renderTg()}
+  if(e.target.closest('#tgsync')){await syncNow(true);await alertsPull();toast(tx('tgSynced'))}
+});
+const linked=()=>!!(API&&tgMe&&tgMe.linked);
+// alerts
+window.fcAlertAdd=async a=>{if(!linked())return;try{await api('POST','/api/alerts',{uid:UID,id:a.id,sym:a.sym,price:a.price,dir:a.dir});a.srv=true;saveA();renderAlerts()}catch(e){}};
+window.fcAlertDel=async a=>{if(!linked()||!a.srv)return;try{await api('DELETE','/api/alerts',{uid:UID,id:a.id})}catch(e){}};
+async function alertsPull(){
+  if(!linked())return;let j;try{j=await api('GET','/api/alerts?uid='+UID)}catch(e){if(e.status===401){tgMe={linked:false};renderTg()}return}
+  const srv=new Map(j.alerts.map(a=>[a.id,a]));let ch=false;
+  alerts=alerts.filter(a=>{if(a.srv&&!srv.has(a.id)){ch=true;return false}return true});
+  for(const a of alerts){const r=srv.get(a.id);if(r){if(r.fired&&!a.hit){a.hit=true;ch=true}if(!a.srv){a.srv=true;ch=true}}else if(!a.hit){window.fcAlertAdd(a)}}
+  for(const r of j.alerts)if(!alerts.find(a=>a.id===r.id)){alerts.push({id:r.id,sym:r.sym,price:r.price,dir:r.dir,hit:!!r.fired,srv:true});ch=true}
+  if(ch){saveA();renderAlerts();redrawLines()}
+}
+// sync
+function syncData(){const s={};SYNC_KEYS.forEach(k=>{if(S[k]!==undefined)s[k]=S[k]});return{s,draw:D}}
+window.fcDirty=()=>{if(syncApplying||!linked())return;setLts(Date.now());clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),3000)};
+async function syncNow(force){
+  if(!linked()||syncBusy)return;syncBusy=true;
+  try{
+    const r=await api('GET','/api/sync?uid='+UID),L=lts();
+    if(r.data&&r.ts>L)applySync(r);
+    else if(L>r.ts||force&&!r.data){if(!L)setLts(Date.now());const p=await api('PUT','/api/sync',{uid:UID,ts:lts(),data:syncData()});if(p.newer)applySync(p)}
+  }catch(e){}finally{syncBusy=false}
+}
+function applySync(r){
+  syncApplying=true;
+  try{
+    const d=r.data||{},s=d.s||{};SYNC_KEYS.forEach(k=>{if(k in s)S[k]=s[k]});
+    for(const k in IPD)S.ip[k]={...IPD[k],...(S.ip[k]||{})};
+    if(d.draw&&typeof d.draw==='object')D=d.draw;
+    save();saveD();setLts(r.ts);
+    LI=Math.max(0,LANGS.findIndex(l=>l[0]===S.lang));
+    [applyTheme,applyColors,applyTz,applyLang,renderToolbar,updMag,applyLayout].forEach(f=>{try{f()}catch(e){}});
+    try{recalc();applyView();cmpLoad()}catch(e){}
+    try{sel=null;updSel()}catch(e){}
+    toast(tx('tgPulled'));
+  }finally{syncApplying=false}
+}
+async function onLinked(){if(!linked())return;try{api('POST','/api/lang',{uid:UID,lang:LANGS[LI][0]})}catch(e){}await syncNow(true);await alertsPull()}
+if(API){
+  tgCheck().then(m=>{if(m&&m.linked)onLinked()});
+  setInterval(()=>{if(document.visibilityState==='visible'&&linked()){alertsPull();syncNow()}},45000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&linked()){alertsPull();syncNow()}});
+}
+
+// --- referral links (stage 5). Paste your partner links into u:'' — the "Trade" button appears automatically.
+const REF={
+  cr:[{n:'Binance',u:''},{n:'Bybit',u:''},{n:'OKX',u:''},{n:'WhiteBIT',u:''}],
+  fx:[{n:'XM',u:''},{n:'Exness',u:''},{n:'RoboForex',u:''}],
+  st:[{n:'Interactive Brokers',u:''},{n:'Freedom24',u:''}]
+};
+const refFor=s=>(REF[isSt(s)?'st':isFx(s)?'fx':'cr']||[]).filter(x=>/^https:\/\//.test(x.u));
+function updTrade(){$('#trb').hidden=!refFor(S.sym).length}
+$('#trb').onclick=()=>{const f=$('#trp');f.hidden=!f.hidden;if(f.hidden)return;
+  $('#trl').innerHTML=refFor(S.sym).map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`).join('');
+  const r=$('#trb').getBoundingClientRect();f.style.left=Math.max(8,Math.min(innerWidth-f.offsetWidth-8,r.left))+'px';f.style.top=(r.bottom+6)+'px';
+  try{if(window.gtag)gtag('event','trade_click',{symbol:S.sym})}catch(e){}};
+$('#trl').addEventListener('click',e=>{const a=e.target.closest('a');if(a)try{if(window.dataLayer)dataLayer.push({event:'ref_click',broker:a.textContent,symbol:S.sym})}catch(err){}});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#trp')&&!e.target.closest('#trb'))$('#trp').hidden=true});
+// deep links: ?s=EURUSD&tf=1h
+(()=>{try{const q=new URLSearchParams(location.search),sp=q.get('s'),tf=q.get('tf');
+  if(sp){let v=sp.toUpperCase().replace(/[^A-Z0-9/:.]/g,'');const m=v.match(/^([A-Z]{3})([A-Z]{3})$/);if(m&&COMM.includes(m[1]+'/'+m[2]))v=m[1]+'/'+m[2];else if(!v.includes('/')&&!v.startsWith('S:'))v=parseSym(v);if(v)S.sym=v}if(tf&&TF[tf])S.tf=tf;
+  if(sp||tf)history.replaceState(null,'',location.pathname)}catch(e){}})();
 $('#layb').onclick=()=>{S.lay=S.lay===1?2:S.lay===2?4:1;save();applyLayout();toast(tx('layN',{n:S.lay}))};
 $('#gear').onclick=$('#st').onclick=()=>{$('#set').hidden=false;$('#setx').focus()};
 $('#setx').onclick=()=>{$('#set').hidden=true};
