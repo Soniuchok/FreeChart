@@ -67,7 +67,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="9" width="5" height="10" rx="1" fill="#26a69a"/><path d="M5.5 5v4M5.5 19v3" stroke="#26a69a" stroke-width="1.6"/><rect x="11" y="5" width="5" height="9" rx="1" fill="#ef5350"/><path d="M13.5 2v3M13.5 14v5" stroke="#ef5350" stroke-width="1.6"/><rect x="19" y="7" width="5" height="12" rx="1" fill="#26a69a"/><path d="M21.5 4v3M21.5 19v4" stroke="#26a69a" stroke-width="1.6"/></svg>FreeChart</div>
   <button class="gear" id="undo" data-i18n-t="undo"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M8 4L5 7l3 3'/><path d='M5 7h7a4 4 0 010 8H8'/></svg></button>
   <button class="indb" id="indb" data-i18n-t="indicators"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 15l4-5 3 3 6-8"/><path d="M13 5h3v3"/></svg><span data-i18n="indicators">Індикатори</span></button>
-  <div class="status" id="st"><span class="dot"></span><span id="stx">Завантаження…</span></div><button class="gear" id="gear" data-i18n-t="settings"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/><circle cx="10" cy="10" r="5.2"/></svg></button>
+  <div class="status" id="st"><span class="dot"></span><span id="stx">Завантаження…</span></div><div class="hend"><button id="trb" hidden data-i18n="trade">Торгувати</button><button class="gear" id="gear" data-i18n-t="settings"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/><circle cx="10" cy="10" r="5.2"/></svg></button></div>
 </header>
 
 <style>
@@ -128,7 +128,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <button class="sym" id="symb" data-i18n-t="symSearch"><span id="sym">BTC/USDT</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="margin-left:4px;opacity:.7"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><button class="st" id="favb" title="Додати в обране" aria-label="Додати в обране"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
     <button class="st" id="cmpb" data-i18n-t="compare"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v7M6.5 10h7"/></svg></button><span class="px num" id="px">—</span>
     <span class="chg num" id="chg"></span>
-    <button id="trb" hidden data-i18n="trade">Торгувати</button>
     <span id="cmpl" hidden><b id="cmpn"></b><span id="cmpv" class="num"></span><button id="cmpx" data-i18n-t="cmpOff">✕</button></span>
     <span class="ohlc num" id="ohlc"></span>
   </div>
@@ -236,7 +235,9 @@ body{display:flex;flex-direction:column;height:100dvh}
 #split i{position:relative;width:44px;height:5px;border-radius:3px;background:var(--line);transition:background .15s}#split:hover i,#split.on i{background:var(--acc)}
 #split[hidden]{display:none}
 
-.info #trb{pointer-events:auto;border:1px solid var(--line);background:var(--bg);color:var(--accT);font:600 12px "IBM Plex Sans",sans-serif;border-radius:6px;padding:3px 8px;cursor:pointer;text-shadow:none}
+.hend{margin-left:auto;display:flex;align-items:center;gap:6px}
+#trb{height:40px;border:0;background:#f0b90b;color:#1e2026;font:700 14px "IBM Plex Sans",sans-serif;border-radius:8px;padding:0 14px;cursor:pointer;white-space:nowrap}
+#trb:hover{filter:brightness(1.08)}
 #trb[hidden]{display:none}
 #trp{position:fixed;z-index:25;width:min(300px,calc(100vw - 30px));background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 0}
 #trp[hidden]{display:none}
@@ -769,6 +770,7 @@ tgNeed:['Щоб алерти приходили в Telegram, підключи й
 gLinkMore:['Додай Google, щоб входити на інших пристроях без Telegram:','Add Google to sign in on other devices without Telegram:','Добавь Google, чтобы входить на других устройствах без Telegram:'],
 gSigned:['Вхід через Google виконано ✅','Signed in with Google ✅','Вход через Google выполнен ✅'],
 privacy:['Політика конфіденційності','Privacy policy','Политика конфиденциальности'],
+propFirms:['Проп-фірми (челендж із платою за участь)','Prop firms (paid challenge)','Проп-фирмы (челлендж с платой за участие)','Firmy prop (płatne wyzwanie)','Prop-Firmen (kostenpflichtige Challenge)','Firmas de fondeo (reto de pago)','Sociétés de prop (challenge payant)','Mesas proprietárias (desafio pago)','Prop firmaları (ücretli challenge)','自营交易公司（付费挑战）'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -2163,15 +2165,19 @@ if(API){
 
 // --- referral links (stage 5). Paste your partner links into u:'' — the "Trade" button appears automatically.
 const REF={
-  cr:[{n:'Binance',u:''},{n:'Bybit',u:''},{n:'OKX',u:''},{n:'WhiteBIT',u:''}],
+  cr:[{n:'Binance',u:'https://www.binance.com/referral/earn-together/refer2earn-usdc/claim?ref=GRO_28502_NZUKD&utm_source=referral_entrance'},{n:'Bybit',u:'https://www.bybit.com/invite?ref=5RQ8MK&medium=referral&utm_campaign=evergreen'},{n:'OKX',u:'https://okx.com/join/CRPT2VAH'},{n:'KuCoin',u:'https://www.kucoin.com/r/rf/QBAA3NDP'},{n:'WhiteBIT',u:'https://whitebit.com/referral/3246b0b2-7e38-4ff0-849b-6bc874e9bda0'}],
   fx:[{n:'XM',u:''},{n:'Exness',u:''},{n:'RoboForex',u:''}],
-  st:[{n:'Interactive Brokers',u:''},{n:'Freedom24',u:''}]
+  st:[{n:'Interactive Brokers',u:''},{n:'Freedom24',u:''}],
+  prop:[{n:'FundingPips',u:'https://app.fundingpips.com/register?referral_code=J64C3NF7'}]
 };
-const refFor=s=>(REF[isSt(s)?'st':isFx(s)?'fx':'cr']||[]).filter(x=>/^https:\/\//.test(x.u));
-function updTrade(){$('#trb').hidden=!refFor(S.sym).length}
+const okU=x=>/^https:\/\//.test(x.u);
+const refFor=s=>(REF[isSt(s)?'st':isFx(s)?'fx':'cr']||[]).filter(okU);
+const propFor=s=>isFx(s)?(REF.prop||[]).filter(okU):[];
+function updTrade(){$('#trb').hidden=!(refFor(S.sym).length+propFor(S.sym).length)}
 $('#trb').onclick=()=>{const f=$('#trp');f.hidden=!f.hidden;if(f.hidden)return;
-  $('#trl').innerHTML=refFor(S.sym).map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`).join('');
-  const r=$('#trb').getBoundingClientRect();f.style.left=Math.max(8,Math.min(innerWidth-f.offsetWidth-8,r.left))+'px';f.style.top=(r.bottom+6)+'px';
+  const li=x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`,pr=propFor(S.sym);
+  $('#trl').innerHTML=refFor(S.sym).map(li).join('')+(pr.length?`<div class="fph" style="margin-top:6px">${esc(tx('propFirms'))}</div>`+pr.map(li).join(''):'');
+  const r=$('#trb').getBoundingClientRect();f.style.left=Math.max(8,Math.min(innerWidth-f.offsetWidth-8,r.right-f.offsetWidth))+'px';f.style.top=(r.bottom+6)+'px';
   try{if(window.gtag)gtag('event','trade_click',{symbol:S.sym})}catch(e){}};
 $('#trl').addEventListener('click',e=>{const a=e.target.closest('a');if(a)try{if(window.dataLayer)dataLayer.push({event:'ref_click',broker:a.textContent,symbol:S.sym})}catch(err){}});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#trp')&&!e.target.closest('#trb'))$('#trp').hidden=true});
