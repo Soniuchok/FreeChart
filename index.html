@@ -169,6 +169,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="toast" role="status"></div>
 <div id="lyp" hidden><div class="fph" data-i18n="layouts">Розкладки</div><form id="lyf"><input id="lyn" maxlength="40" data-i18n-ph="layName" autocomplete="off"><button data-i18n="saveLay">Зберегти</button></form><div id="lylist"></div><p class="lyh" data-i18n="layHint"></p></div>
 <div id="shp" hidden><div class="fph" data-i18n="shareLink">Поділитися графіком</div><div style="padding:4px 12px 12px"><input id="shu" readonly style="width:100%;height:38px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 10px;font:13px 'IBM Plex Mono',monospace"><div class="sseg" style="margin-top:8px;gap:6px"><button id="shc" class="chip" data-i18n="copyLink">Копіювати</button><button id="shs" class="chip" data-i18n="shareTo">Поділитися</button><button id="sht" class="chip">✈ Telegram</button></div><p class="lyh" style="padding:8px 0 0" data-i18n="shareNote"></p></div></div>
+<div id="tour" hidden><div id="tourHole"></div><div id="tourCard"><div id="tourN"></div><h3 id="tourT"></h3><p id="tourP"></p><div id="tourBtns"><button id="tourSkip"></button><span></span><button id="tourPrev">←</button><button id="tourNext"></button></div></div></div>
 <div id="trp" hidden><div class="fph" data-i18n="tradeOn">Торгувати на</div><div id="trl"></div><p class="lyh" data-i18n="refNote"></p></div>
 <div id="favp" hidden><div class="fph" data-i18n="fav">Обране</div><div id="list"></div></div>
 <div id="tfo" aria-hidden="true"></div>
@@ -235,6 +236,20 @@ body{display:flex;flex-direction:column;height:100dvh}
 #split::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
 #split i{position:relative;width:44px;height:5px;border-radius:3px;background:var(--line);transition:background .15s}#split:hover i,#split.on i{background:var(--acc)}
 #split[hidden]{display:none}
+
+#tour{position:fixed;inset:0;z-index:60}
+#tour[hidden]{display:none}
+#tourHole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(5,8,14,.72);transition:all .25s ease;pointer-events:none;outline:2px solid #f0b90b;outline-offset:2px}
+#tourHole.nohole{box-shadow:none;outline:0;inset:0!important;width:auto!important;height:auto!important;background:rgba(5,8,14,.72)}
+#tourCard{position:fixed;width:min(330px,calc(100vw - 24px));background:var(--pop);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.5);padding:14px 16px 12px;transition:top .25s ease,left .25s ease}
+#tourN{font-size:12px;color:var(--mute);margin-bottom:2px}
+#tourT{margin:0 0 6px;font-size:17px}
+#tourP{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+#tourBtns{display:flex;align-items:center;gap:6px;margin-top:12px}
+#tourBtns span{flex:1}
+#tourBtns button{min-height:38px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font:600 13px "IBM Plex Sans",sans-serif;cursor:pointer}
+#tourNext{background:#2962ff!important;border-color:#2962ff!important;color:#fff!important}
+#tourSkip{border:0!important;background:none!important;color:var(--mute)!important;padding:0 4px!important}
 
 .hend{margin-left:auto;display:flex;align-items:center;gap:6px}
 #trb{height:40px;border:0;background:#f0b90b;color:#1e2026;font:700 14px "IBM Plex Sans",sans-serif;border-radius:8px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -359,6 +374,7 @@ body.fs .top{display:none!important}
     <p data-i18n="alertNote"></p>
   </div>
   <h4 data-i18n="tgTitle" id="tgh" hidden>Telegram і синхронізація</h4><div class="al" id="tgs" hidden></div>
+  <button id="tourb" style="width:100%;min-height:44px;margin:14px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer">❓ <span data-i18n="tourBtn">Як користуватися сайтом</span></button>
   <h4 data-i18n="support">Підтримка</h4><div id="sup"></div>
   <h4 data-i18n="about">Про сайт</h4><p class="abt">FreeChart © 2026</p><p class="abt" style="font-size:13px;margin-top:4px"><a href="grafiky.html">Графіки онлайн</a> · <a href="charts.html">Live charts</a></p><p class="abt" data-i18n="disclaimer" style="font-size:12px;color:var(--mute);margin-top:4px"></p>
   <button id="setx" data-i18n="close">Закрити</button>
@@ -783,6 +799,35 @@ linkCopied:['Посилання скопійовано','Link copied','Ссыл�
 shareNote:['Хто відкриє посилання, побачить цю пару, таймфрейм, індикатори й малюнки.','Anyone with the link sees this symbol, timeframe, indicators and drawings.','Кто откроет ссылку, увидит эту пару, таймфрейм, индикаторы и рисунки.'],
 shareNoteLite:['Посилання відкриє цю пару й таймфрейм.','The link opens this symbol and timeframe.','Ссылка откроет эту пару и таймфрейм.'],
 sharedOpened:['Відкрито графік, яким із тобою поділилися','Opened a shared chart','Открыт график, которым с тобой поделились'],
+tourBtn:['Як користуватися сайтом','How to use the site','Как пользоваться сайтом','Jak korzystać ze strony','So nutzt du die Seite','Cómo usar el sitio','Comment utiliser le site','Como usar o site','Site nasıl kullanılır','使用指南'],
+tourNext:['Далі','Next','Далее','Dalej','Weiter','Siguiente','Suivant','Próximo','İleri','下一步'],
+tourDone:['Почати','Start','Начать','Start','Los','Empezar','Commencer','Começar','Başla','开始'],
+tourSkip:['Пропустити','Skip','Пропустить','Pomiń','Überspringen','Omitir','Passer','Pular','Atla','跳过'],
+tourOf:['{i} з {n}','{i} of {n}','{i} из {n}'],
+t1t:['Ласкаво просимо до FreeChart 👋','Welcome to FreeChart 👋','Добро пожаловать в FreeChart 👋'],
+t1p:['Безкоштовні графіки крипти, форексу, золота й акцій — без реєстрації й обмежень. За хвилину покажу головне.','Free crypto, forex, gold and stock charts — no sign-up, no limits. Here is a one-minute tour.','Бесплатные графики крипты, форекса, золота и акций — без регистрации и ограничений. За минуту покажу главное.'],
+t2t:['Вибір пари','Choose a symbol','Выбор пары'],
+t2p:['Натисни на назву пари, щоб знайти будь-яку криптовалюту, валюту, метал чи акцію. ⭐ — додати в обрані, ⊕ — порівняти з іншою парою.','Tap the symbol name to find any crypto, currency, metal or stock. ⭐ adds it to favourites, ⊕ compares with another symbol.','Нажми на название пары, чтобы найти любую криптовалюту, валюту, металл или акцию. ⭐ — в избранное, ⊕ — сравнить с другой парой.'],
+t3t:['Таймфрейм','Timeframe','Таймфрейм'],
+t3p:['Проведи пальцем по кнопці вгору або вниз, щоб швидко змінити таймфрейм, або натисни й вибери зі списку.','Swipe up or down on the button to change the timeframe quickly, or tap it to pick from a list.','Проведи пальцем по кнопке вверх или вниз, чтобы быстро сменить таймфрейм, или нажми и выбери из списка.'],
+t4t:['Індикатори','Indicators','Индикаторы'],
+t4p:['RSI, MACD, EMA, Bollinger, Ichimoku, VWAP, об\'ємний профіль та інші — без ліміту. Натисни ⚙️ біля індикатора, щоб змінити період і кольори.','RSI, MACD, EMA, Bollinger, Ichimoku, VWAP, volume profile and more — no limit. Tap ⚙️ next to an indicator to change its period and colours.','RSI, MACD, EMA, Bollinger, Ichimoku, VWAP, объёмный профиль и другие — без лимита. Нажми ⚙️ возле индикатора, чтобы изменить период и цвета.'],
+t5t:['Малювання','Drawing','Рисование'],
+t5p:['79 інструментів: лінії, Фібоначчі, лонг і шорт позиції, фігури. Вибери інструмент — з\'явиться перехрестя: наведи пальцем точно на свічку й відпусти. Двічі натисни на малюнок, щоб змінити колір і стиль.','79 tools: lines, Fibonacci, long and short positions, patterns. Pick a tool — a crosshair appears: aim it at a candle with your finger and release. Double-tap a drawing to change its colour and style.','79 инструментов: линии, Фибоначчи, лонг и шорт позиции, фигуры. Выбери инструмент — появится перекрестие: наведи пальцем точно на свечу и отпусти. Дважды нажми на рисунок, чтобы изменить цвет и стиль.'],
+t6t:['Магніт','Magnet','Магнит'],
+t6p:['Точки малюнка самі «прилипають» до відкриття, закриття, максимуму й мінімуму свічки. Натискай, щоб перемикати: вимкнено → слабкий → сильний. На комп\'ютері: затисни Ctrl — магніт, Shift — горизонтальна лінія.','Drawing points snap to the candle\'s open, close, high and low. Tap to switch: off → weak → strong. On a computer: hold Ctrl for magnet, Shift for a horizontal line.','Точки рисунка сами «прилипают» к открытию, закрытию, максимуму и минимуму свечи. Нажимай, чтобы переключать: выкл → слабый → сильный. На компьютере: зажми Ctrl — магнит, Shift — горизонтальная линия.'],
+t7t:['Рух і масштаб','Move and zoom','Движение и масштаб'],
+t7p:['Тягни графік пальцем у будь-який бік, зводь і розводь два пальці для масштабу. Тягни цінову шкалу справа, щоб розтягнути графік. Синя кнопка «A» повертає автомасштаб.','Drag the chart in any direction, pinch to zoom. Drag the price scale on the right to stretch the chart. The blue “A” button restores auto-scale.','Тяни график пальцем в любую сторону, своди и разводи два пальца для масштаба. Тяни ценовую шкалу справа, чтобы растянуть график. Синяя кнопка «A» возвращает автомасштаб.'],
+t8t:['Кілька графіків','Multiple charts','Несколько графиков'],
+t8p:['1 → 2 → 4 графіки на екрані. На додатковому графіку натисни назву, щоб змінити пару, а ⇅ — щоб зробити його головним.','1 → 2 → 4 charts on screen. On an extra chart tap its name to change the symbol, and ⇅ to make it the main one.','1 → 2 → 4 графика на экране. На дополнительном графике нажми название, чтобы сменить пару, а ⇅ — чтобы сделать его главным.'],
+t9t:['Розкладки, повний екран, знімок','Layouts, full screen, snapshot','Раскладки, весь экран, снимок'],
+t9p:['🔖 — зберегти набір пар та індикаторів під назвою. ⛶ — на весь екран. 📷 — знімок усіх графіків одразу на пристрій.','🔖 saves your symbols and indicators as a named layout. ⛶ goes full screen. 📷 saves a snapshot of all charts to your device.','🔖 — сохранить набор пар и индикаторов под названием. ⛶ — на весь экран. 📷 — снимок всех графиков сразу на устройство.'],
+t10t:['Поділитися графіком','Share a chart','Поделиться графиком'],
+t10p:['Створює посилання: хто його відкриє, побачить ту саму пару, індикатори й твої малюнки. Можна одразу надіслати в Telegram.','Creates a link: anyone who opens it sees the same symbol, indicators and your drawings. You can send it straight to Telegram.','Создаёт ссылку: кто её откроет, увидит ту же пару, индикаторы и твои рисунки. Можно сразу отправить в Telegram.'],
+t11t:['Налаштування й алерти','Settings and alerts','Настройки и алерты'],
+t11p:['Тут тема, мова, кольори свічок і часовий пояс. А ще цінові алерти: увійди через Telegram або Google — і вони приходитимуть у Telegram 24/7, навіть коли сайт закритий.','Theme, language, candle colours and time zone are here. Plus price alerts: sign in with Telegram or Google and they arrive in Telegram 24/7, even when the site is closed.','Здесь тема, язык, цвета свечей и часовой пояс. А ещё ценовые алерты: войди через Telegram или Google — и они будут приходить в Telegram 24/7, даже когда сайт закрыт.'],
+t12t:['Готово! 🚀','All set! 🚀','Готово! 🚀'],
+t12p:['Повторити цю інструкцію можна в ⚙️ Налаштування → «Як користуватися сайтом». Вдалої торгівлі!','You can replay this tour in ⚙️ Settings → “How to use the site”. Happy trading!','Повторить эту инструкцию можно в ⚙️ Настройки → «Как пользоваться сайтом». Удачной торговли!'],
 subOne:['У нижній панелі може бути один індикатор — попередній вимкнено','The lower panel holds one indicator — the previous one was turned off','В нижней панели может быть один индикатор — предыдущий выключен','Dolny panel mieści jeden wskaźnik — poprzedni wyłączono','Im unteren Bereich ist ein Indikator möglich — der vorherige wurde ausgeschaltet','El panel inferior admite un indicador — el anterior se desactivó','Le panneau inférieur accepte un indicateur — le précédent a été désactivé','O painel inferior comporta um indicador — o anterior foi desligado','Alt panelde tek gösterge olabilir — öncekisi kapatıldı','下方面板只能放一个指标——已关闭之前的指标'],
 dset:['Налаштування малюнка','Drawing settings','Настройки рисунка','Ustawienia rysunku','Zeichnungseinstellungen','Ajustes del dibujo','Paramètres du dessin','Definições do desenho','Çizim ayarları','绘图设置'],
 lineW:['Товщина','Width','Толщина','Grubość','Stärke','Grosor','Épaisseur','Espessura','Kalınlık','粗细'],
@@ -1366,8 +1411,16 @@ function hit(x,y,touch){
 }
 function lockChart(on){main.applyOptions({handleScroll:!on,handleScale:!on})}
 function endDrag(){if(!drag)return;drag=null;saveD();cv.style.pointerEvents=tool==='cursor'?'none':'auto';lockChart(tool!=='cursor')}
+let kShift=false,kCtrl=false,lastPE=null;
+const HZ=new Set(['trend','ray','info','ext','angle','arrowm','arrow','path','poly','forecast']);
+const hz=(q,ref)=>kShift&&q&&ref?{t:q.t,p:ref.p}:q;
+const keyMods=e=>{const s0=kShift,c0=kCtrl;kShift=!!e.shiftKey;kCtrl=!!(e.ctrlKey||e.metaKey);return s0!==kShift||c0!==kCtrl};
+addEventListener('keydown',e=>{if((e.key==='Shift'||e.key==='Control'||e.key==='Meta')&&keyMods(e)&&lastPE&&(tool!=='cursor'||drag))cv.dispatchEvent(new PointerEvent('pointermove',{clientX:lastPE.x,clientY:lastPE.y,pointerType:'mouse',shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,metaKey:e.metaKey,bubbles:true}))});
+addEventListener('keyup',e=>{if((e.key==='Shift'||e.key==='Control'||e.key==='Meta')&&keyMods(e)&&lastPE&&(tool!=='cursor'||drag))cv.dispatchEvent(new PointerEvent('pointermove',{clientX:lastPE.x,clientY:lastPE.y,pointerType:'mouse',shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,metaKey:e.metaKey,bubbles:true}))});
+addEventListener('blur',()=>{kShift=kCtrl=false});
+cv.addEventListener('contextmenu',e=>{if(tool!=='cursor'||e.ctrlKey)e.preventDefault()});
 function snap(q){
-  if(!S.magnet||!q||!bars.length)return q;const weak=S.magnet===1;
+  const mg=S.magnet||(kCtrl?2:0);if(!mg||!q||!bars.length)return q;const weak=mg===1;
   const l=Math.round(t2l(q.t));if(l<0||l>bars.length-1)return q;
   const b=bars[l],y=Y(q.p);let best=q.p,bd=1e9;
   [b.open,b.high,b.low,b.close].forEach(v=>{const d=Math.abs(Y(v)-y);if(d<bd){bd=d;best=v}});
@@ -1399,6 +1452,7 @@ let aim=null,tch=null,aimHint=false;
 const clampX=x=>Math.max(2,Math.min(PW-2,x)),clampY=y=>Math.max(2,Math.min(PH-2,y));
 function updAim(){if(!aim)return;const q=snap(pt(aim.x,aim.y));hov=q;if(q&&draft&&(TOOLS[draft.type]||{}).n!==0)draft.pts[draft.pts.length-1]=q}
 cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'){keyMods(e);lastPE={x:e.clientX,y:e.clientY}}
   if(drag||tool==='cursor')return;
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(err){}
   if(e.pointerType!=='mouse'&&(TOOLS[tool]||{}).n!==0){
@@ -1410,7 +1464,7 @@ cv.addEventListener('pointerdown',e=>{
   const [x,y]=xy(e);placeAt(x,y,e);
 });
 function placeAt(x,y,e){
-  const q0=pt(x,y);if(!q0||x>PW||y>PH)return;const spec=TOOLS[tool];if(!spec)return;const q=spec.n===0?q0:snap(q0);
+  const q0=pt(x,y);if(!q0||x>PW||y>PH)return;const spec=TOOLS[tool];if(!spec)return;let q=spec.n===0?q0:snap(q0);if(draft&&HZ.has(tool)&&draft.pts.length>=2)q=hz(q,draft.pts[draft.pts.length-2]);
   if(tool==='long'||tool==='short'){
     const r=Math.abs((act().coordinateToPrice(y+45)??q.p*.99)-q.p),t1=l2t(t2l(q.t)+Math.max(12,Math.round((ts.getVisibleLogicalRange()?.to-ts.getVisibleLogicalRange()?.from||100)/6))),lg=tool==='long';
     return add({type:tool,pts:[q,{t:t1,p:lg?q.p+2*r:q.p-2*r},{t:t1,p:lg?q.p-r:q.p+r}]});
@@ -1423,6 +1477,7 @@ function placeAt(x,y,e){
 }
 cv.addEventListener('pointermove',e=>{
   if(tch&&!drag&&e.pointerType!=='mouse'){const[x,y]=xy(e),dx=x-tch.fx,dy=y-tch.fy;if(Math.hypot(dx,dy)>6)tch.moved=true;aim={x:clampX(tch.ax+dx),y:clampY(tch.ay+dy)};updAim();return}
+  if(e.pointerType==='mouse'){keyMods(e);lastPE={x:e.clientX,y:e.clientY}}
   const [x,y]=xy(e),q=pt(Math.min(x,PW),Math.min(y,PH));if(!q)return;
   if(e.pointerType==='mouse')hov=(tool!=='cursor'&&(TOOLS[tool]||{}).n!==0&&!drag)?snap(q):null;
   if(drag){
@@ -1430,7 +1485,7 @@ cv.addEventListener('pointermove',e=>{
     if(drag.i<0){const l0=ts.coordinateToLogical(drag.x),p0=act().coordinateToPrice(drag.y),dl=t2l(q.t)-l0,dp=q.p-p0;
       d.pts=drag.o.map(o=>({t:l2t(t2l(o.t)+dl),p:o.p+dp}))}
     else{
-      d.pts[drag.i]=snap(q);
+      d.pts[drag.i]=snap(q);if(HZ.has(d.type)&&d.pts.length>=2&&kShift){const o=d.pts[drag.i?drag.i-1:1];d.pts[drag.i]=hz(d.pts[drag.i],o)}
       if(d.type==='long'||d.type==='short'){
         const E=d.pts[0].p,lg=d.type==='long';
         if(drag.i>0){d.pts[1].t=d.pts[2].t=q.t}
@@ -1442,14 +1497,14 @@ cv.addEventListener('pointermove',e=>{
   }
   if(!draft)return;
   if((TOOLS[draft.type]||{}).n===0){if(!penDown)return;const l=draft.pts[draft.pts.length-1];if(Math.hypot(X(l.t)-x,Y(l.p)-y)>2)draft.pts.push(q);return}
-  draft.pts[draft.pts.length-1]=snap(q);
+  let sq=snap(q);if(HZ.has(draft.type)&&draft.pts.length>=2)sq=hz(sq,draft.pts[draft.pts.length-2]);draft.pts[draft.pts.length-1]=sq;
 });
 cv.addEventListener('pointerup',e=>{
   if(drag){endDrag();return}
   if(tch&&e.pointerType!=='mouse'){const t=tch;tch=null;if(!t.moved&&!t.fresh&&aim)placeAt(aim.x,aim.y,null);return}
   if(!draft)return;const [x,y]=xy(e);
   if((TOOLS[draft.type]||{}).n===0){penDown=false;const d=draft;draft=null;if(d.pts.length>1)add(d);else setTool('cursor');return}
-  if((TOOLS[draft.type]||{}).n===2&&downAt&&Math.hypot(x-downAt[0],y-downAt[1])>8){const q=snap(pt(x,y));if(q)draft.pts[1]=q;const d=draft;draft=null;add(d)}
+  if((TOOLS[draft.type]||{}).n===2&&downAt&&Math.hypot(x-downAt[0],y-downAt[1])>8){keyMods(e);let q=snap(pt(x,y));if(q&&HZ.has(draft.type))q=hz(q,draft.pts[0]);if(q)draft.pts[1]=q;const d=draft;draft=null;add(d)}
   downAt=null;
 });
 cv.addEventListener('pointercancel',()=>{endDrag();if(draft&&(TOOLS[draft.type]||{}).n===0){penDown=false;const d=draft;draft=null;if(d.pts.length>1)add(d)}});
@@ -2245,6 +2300,37 @@ async function openShared(){
   save();try{applyTheme();applyView()}catch(e){}
   setTimeout(()=>toast(tx('sharedOpened')),800);
 }
+
+// --- onboarding tour
+const TOUR=[[null,'t1'],['#symb','t2'],['#tfb','t3'],['#indb','t4'],['#drb','t5'],['#mag','t6'],['#mw','t7'],['#layb','t8'],['#lyb','t9',['#lyb','#snb']],['#shb','t10'],['#gear','t11'],[null,'t12']];
+let tourI=0;
+function tourShow(){
+  const st=TOUR[tourI],n=TOUR.length,hole=$('#tourHole'),card=$('#tourCard');
+  $('#tourN').textContent=tx('tourOf',{i:tourI+1,n});$('#tourT').textContent=tx(st[1]+'t');$('#tourP').textContent=tx(st[1]+'p');
+  $('#tourPrev').hidden=tourI===0;$('#tourSkip').textContent=tx('tourSkip');$('#tourSkip').hidden=tourI===n-1;$('#tourNext').textContent=tx(tourI===n-1?'tourDone':'tourNext');
+  let rc=null;const sels=st[2]||(st[0]?[st[0]]:[]);
+  const els=sels.map(q=>$(q)).filter(e=>e&&e.offsetWidth>0);
+  if(els.length){const rs=els.map(e=>e.getBoundingClientRect());rc={left:Math.min(...rs.map(r=>r.left)),top:Math.min(...rs.map(r=>r.top)),right:Math.max(...rs.map(r=>r.right)),bottom:Math.max(...rs.map(r=>r.bottom))}}
+  const W=innerWidth,H=innerHeight;card.style.visibility='hidden';
+  if(!rc){hole.classList.add('nohole');card.style.left=Math.max(12,(W-card.offsetWidth)/2)+'px';card.style.top=Math.max(12,(H-card.offsetHeight)/2)+'px';card.style.visibility='';return}
+  hole.classList.remove('nohole');const pad=st[0]==='#mw'?-6:4;
+  Object.assign(hole.style,{left:(rc.left-pad)+'px',top:(rc.top-pad)+'px',width:(rc.right-rc.left+pad*2)+'px',height:(rc.bottom-rc.top+pad*2)+'px'});
+  const cw=card.offsetWidth,ch=card.offsetHeight;let x,y;
+  if(st[0]==='#mw'){x=(W-cw)/2;y=Math.min(H-ch-12,rc.top+(rc.bottom-rc.top)*.55)}
+  else if(rc.right+12+cw<W&&rc.left<W*.35){x=rc.right+14;y=rc.top+(rc.bottom-rc.top)/2-ch/2}
+  else if(rc.bottom+12+ch<H){x=rc.left+(rc.right-rc.left)/2-cw/2;y=rc.bottom+14}
+  else{x=rc.left+(rc.right-rc.left)/2-cw/2;y=rc.top-ch-14}
+  card.style.left=Math.max(12,Math.min(W-cw-12,x))+'px';card.style.top=Math.max(12,Math.min(H-ch-12,y))+'px';card.style.visibility='';
+}
+function tourStart(){$('#set').hidden=true;$('#fsb')&&document.body.classList.contains('fs')&&setFs(false);tourI=0;$('#tour').hidden=false;requestAnimationFrame(tourShow)}
+function tourEnd(){$('#tour').hidden=true;try{localStorage.setItem('fc_tour','1')}catch(e){}try{if(window.dataLayer)dataLayer.push({event:'tour_end',step:tourI+1})}catch(e){}}
+$('#tourNext').onclick=()=>{if(tourI>=TOUR.length-1)return tourEnd();tourI++;tourShow()};
+$('#tourPrev').onclick=()=>{if(tourI>0){tourI--;tourShow()}};
+$('#tourSkip').onclick=tourEnd;
+$('#tourb').onclick=tourStart;
+addEventListener('resize',()=>{if(!$('#tour').hidden)tourShow()});
+addEventListener('keydown',e=>{if($('#tour').hidden)return;if(e.key==='Escape')tourEnd();else if(e.key==='ArrowRight'||e.key==='Enter')$('#tourNext').click();else if(e.key==='ArrowLeft')$('#tourPrev').click()});
+setTimeout(()=>{let seen=null;try{seen=localStorage.getItem('fc_tour')}catch(e){}if(!seen&&$('#set').hidden&&$('#symp').hidden)tourStart()},1800);
 $('#layb').onclick=()=>{S.lay=S.lay===1?2:S.lay===2?4:1;save();applyLayout();toast(tx('layN',{n:S.lay}))};
 $('#gear').onclick=$('#st').onclick=()=>{$('#set').hidden=false;$('#setx').focus()};
 $('#setx').onclick=()=>{$('#set').hidden=true};
