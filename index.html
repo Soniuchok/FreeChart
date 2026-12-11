@@ -2246,9 +2246,9 @@ if(API){
 // --- referral links (stage 5). Paste your partner links into u:'' — the "Trade" button appears automatically.
 const REF={
   cr:[{n:'Binance',u:'https://www.binance.com/referral/earn-together/refer2earn-usdc/claim?ref=GRO_28502_NZUKD&utm_source=referral_entrance'},{n:'Bybit',u:'https://www.bybit.com/invite?ref=5RQ8MK&medium=referral&utm_campaign=evergreen'},{n:'OKX',u:'https://okx.com/join/CRPT2VAH'},{n:'KuCoin',u:'https://www.kucoin.com/r/rf/QBAA3NDP'},{n:'WhiteBIT',u:'https://whitebit.com/referral/3246b0b2-7e38-4ff0-849b-6bc874e9bda0'}],
-  fx:[{n:'XM',u:''},{n:'Exness',u:''},{n:'RoboForex',u:'https://my.roboforex.com/en/?a=pwuyj'}],
+  fx:[{n:'OANDA',u:'https://join.ftmo.oanda.com/ExTFtmUALTRqzJojcLej'},{n:'XM',u:''},{n:'Exness',u:''},{n:'RoboForex',u:'https://my.roboforex.com/en/?a=pwuyj'}],
   st:[{n:'RoboForex',u:'https://my.roboforex.com/en/?a=pwuyj'},{n:'Interactive Brokers',u:''},{n:'Freedom24',u:''}],
-  prop:[{n:'FundingPips',u:'https://app.fundingpips.com/register?referral_code=J64C3NF7'}]
+  prop:[{n:'FTMO',u:'https://join.ftmo.com/ExTFtmUALTRqzJojcLej'},{n:'FundingPips',u:'https://app.fundingpips.com/register?referral_code=J64C3NF7'}]
 };
 const okU=x=>/^https:\/\//.test(x.u);
 const refFor=s=>(REF[isSt(s)?'st':isFx(s)?'fx':'cr']||[]).filter(okU);
