@@ -1695,13 +1695,46 @@ async function fetchBars(){
   return (await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]}));
 }
 
+// --- live ticks from the FreeChart server (Capital.com stream, ~1/s) for indices, forex, metals and stocks
+const TFSEC={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400,'1w':604800};
+const LV={es:null,subs:new Map(),url:'',t:0,ok:new Set()};
+function liveOn(sym,fn){
+  if(!API||!LIVE)return()=>{};
+  if(!LV.subs.has(sym))LV.subs.set(sym,new Set());
+  LV.subs.get(sym).add(fn);liveSync();
+  return()=>{const s=LV.subs.get(sym);if(s){s.delete(fn);if(!s.size)LV.subs.delete(sym)}liveSync()};
+}
+function liveSync(){
+  clearTimeout(LV.t);LV.t=setTimeout(()=>{
+    const syms=[...LV.subs.keys()].sort().join(',');
+    const url=syms?`${API}/api/live?syms=${encodeURIComponent(syms)}`:'';
+    if(url===LV.url&&LV.es)return;
+    if(LV.es){LV.es.close();LV.es=null}LV.url=url;LV.ok=new Set();
+    if(!url||typeof EventSource==='undefined')return;
+    try{
+      const es=new EventSource(url);LV.es=es;
+      es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const f=LV.subs.get(m.s);if(f)f.forEach(fn=>{try{fn(+m.p,+m.t)}catch(x){}})};
+      es.addEventListener('ok',e=>{try{LV.ok=new Set(JSON.parse(e.data))}catch(x){}});
+    }catch(e){}
+  },250);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(LV.es){LV.es.close();LV.es=null}}else{LV.url='';liveSync()}});
+// fold a price tick into the last candle (new candle only for intraday frames; bigger ones come from polling)
+function mergeTick(a,tf,p,ms){
+  const l=a[a.length-1];if(!l||!isFinite(p))return null;
+  const sec=TFSEC[tf]||3600,tb=Math.floor(ms/1000/sec)*sec;
+  if(sec<14400&&tb>l.time)return{time:tb,open:l.close,high:Math.max(l.close,p),low:Math.min(l.close,p),close:p,volume:0};
+  return{...l,close:p,high:Math.max(l.high,p),low:Math.min(l.low,p)};
+}
+let liveOff=()=>{};
 // --- data feed
-function stopFeed(){if(ws){ws.onclose=null;ws.close();ws=null}clearInterval(demoT);demoT=null;clearInterval(fxT);fxT=null}
+function stopFeed(){if(ws){ws.onclose=null;ws.close();ws=null}clearInterval(demoT);demoT=null;clearInterval(fxT);fxT=null;liveOff();liveOff=()=>{}}
 function startFeed(){
   const k=key;
   if(!LIVE){demoT=setInterval(demoTick,1000);return}
   if(isTD(S.sym)){
-    if(isIx(S.sym)||tdOn())fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},isIx(S.sym)?20000:120000);
+    if(isIx(S.sym)||tdOn())fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},isIx(S.sym)?30000:120000);
+    liveOff=liveOn(S.sym,(p,t)=>{if(key!==k)return;const b=mergeTick(bars,S.tf,p,t);if(b)tick(b)});
     return;
   }
   try{
@@ -2035,7 +2068,7 @@ function mpHead(p){
   if(ch==null&&l){const t0=l.time-86400;let r=null;for(let j=b.length-1;j>=0;j--){if(b[j].time<=t0){r=b[j];break}}r=r||b[Math.max(0,b.length-2)];if(r&&r.close)ch=(l.close/r.close-1)*100}
   const e=h.querySelector('.mch');e.textContent=ch==null?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';e.style.color=ch>=0?'var(--up)':'var(--down)';
 }
-function stopPane(p){if(p.ws){p.ws.onclose=null;p.ws.close();p.ws=null}clearInterval(p.t);p.t=null}
+function stopPane(p){if(p.ws){p.ws.onclose=null;p.ws.close();p.ws=null}clearInterval(p.t);p.t=null;if(p.lo){p.lo();p.lo=null}}
 function paneTick(p,k,b){
   if(p.key!==k)return;const a=p.bars,l=a[a.length-1];if(!l||b.time<l.time)return;
   if(b.time===l.time)a[a.length-1]=b;else a.push(b);
@@ -2044,7 +2077,8 @@ function paneTick(p,k,b){
 function paneFeed(p,k){
   const c=S.mp[p.i];
   if(!LIVE){p.t=setInterval(()=>{const l=p.bars[p.bars.length-1];if(!l)return;const v=l.close*(1+(Math.random()-.5)*.0015);paneTick(p,k,{...l,close:v,high:Math.max(l.high,v),low:Math.min(l.low,v)})},1500);return}
-  if(isTD(c.sym)){if(isIx(c.sym)||tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},isIx(c.sym)?30000:120000);return}
+  if(isTD(c.sym)){if(isIx(c.sym)||tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},isIx(c.sym)?30000:120000);
+    p.lo=liveOn(c.sym,(pr,t)=>{const b=mergeTick(p.bars,c.tf,pr,t);if(b)paneTick(p,k,b)});return}
   try{p.ws=new WebSocket(`wss://stream.binance.com:9443/ws/${c.sym.toLowerCase()}@kline_${c.tf}`);
     p.ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m)paneTick(p,k,{time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
     p.ws.onclose=()=>{if(p.key===k)setTimeout(()=>{if(p.key===k&&!p.el.hidden)paneFeed(p,k)},3000)}}catch(e){}
