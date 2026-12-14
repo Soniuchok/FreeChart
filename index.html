@@ -870,6 +870,9 @@ catAll:['Усі','All','Все','Wszystkie','Alle','Todos','Tous','Todos','Tüm�
 stocks:['Акції','Stocks','Акции','Akcje','Aktien','Acciones','Actions','Ações','Hisseler','股票'],
 stock:['Акція','Stock','Акция','Akcja','Aktie','Acción','Action','Ação','Hisse','股票'],
 comm:['Метали','Metals','Металлы','Metale','Metalle','Metales','Métaux','Metais','Metaller','金属'],
+indices:['Індекси','Indices','Индексы','Indeksy','Indizes','Índices','Indices','Índices','Endeksler','指数'],
+ixCap:['Індекси · Capital.com','Indices · Capital.com','Индексы · Capital.com','Indeksy · Capital.com','Indizes · Capital.com','Índices · Capital.com','Indices · Capital.com','Índices · Capital.com','Endeksler · Capital.com','指数 · Capital.com'],
+ixNeedSrv:['Індекси працюють через сервер FreeChart — увімкни його в налаштуваннях','Indices work via the FreeChart server — turn it on in Settings','Индексы работают через сервер FreeChart — включи его в настройках','Indeksy działają przez serwer FreeChart — włącz go w ustawieniach','Indizes laufen über den FreeChart-Server — in den Einstellungen aktivieren','Los índices funcionan con el servidor FreeChart: actívalo en Ajustes','Les indices passent par le serveur FreeChart — active-le dans les réglages','Os índices funcionam pelo servidor FreeChart — ative-o nas definições','Endeksler FreeChart sunucusu ile çalışır — ayarlardan aç','指数需要 FreeChart 服务器 — 请在设置中开启'],
 stTd:['Акції · Twelve Data','Stocks · Twelve Data','Акции · Twelve Data','Akcje · Twelve Data','Aktien · Twelve Data','Acciones · Twelve Data','Actions · Twelve Data','Ações · Twelve Data','Hisseler · Twelve Data','股票 · Twelve Data'],
 stNeedKey:['Акції та метали працюють із безкоштовним ключем Twelve Data (Налаштування → Форекс у реальному часі)','Stocks and metals need a free Twelve Data key (Settings → Real-time forex)','Акции и металлы работают с бесплатным ключом Twelve Data (Настройки → Форекс в реальном времени)','Akcje i metale wymagają darmowego klucza Twelve Data (Ustawienia)','Aktien und Metalle brauchen einen kostenlosen Twelve-Data-Schlüssel (Einstellungen)','Acciones y metales requieren una clave gratuita de Twelve Data (Ajustes)','Actions et métaux nécessitent une clé Twelve Data gratuite (Paramètres)','Ações e metais precisam de chave gratuita Twelve Data (Definições)','Hisseler ve metaller ücretsiz Twelve Data anahtarı gerektirir (Ayarlar)','股票和金属需要免费的 Twelve Data 密钥（设置）'],
 settings:['Налаштування','Settings','Настройки','Ustawienia','Einstellungen','Ajustes','Paramètres','Definições','Ayarlar','设置'],
@@ -891,7 +894,10 @@ const BASE={'XAU/USD':2650,'XAG/USD':31,'XPT/USD':950,'XPD/USD':1000,'XAU/EUR':2
 const ECB=new Set('AUD BGN BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR'.split(' '));
 const FIAT=new Set([...ECB,'UAH','KZT','GEL','MDL','RUB','AED','SAR']);
 const isFx=s=>s.includes('/');
-const isSt=s=>s.startsWith('S:'),isTD=s=>isFx(s)||isSt(s),isCm=s=>/^X(AU|AG|PT|PD)\//.test(s);
+const isSt=s=>s.startsWith('S:'),isIx=s=>s.startsWith('I:'),isTD=s=>isFx(s)||isSt(s)||isIx(s),isCm=s=>/^X(AU|AG|PT|PD)\//.test(s);
+// stock indices via FreeChart server (Capital.com quotes); alias text helps search ("dax" finds GER40)
+const IXN={GER40:'Germany 40 DAX DE40',NAS100:'US Tech 100 Nasdaq NDX US100',US500:'S&P 500 SPX SP500',US30:'Dow Jones Wall Street DJI',UK100:'FTSE 100',JP225:'Nikkei 225 Japan',FRA40:'CAC 40 France',EU50:'Euro Stoxx 50',AUS200:'ASX 200 Australia',HK50:'Hang Seng HK',US2000:'Russell 2000',VIX:'VIX volatility'};
+const IDXS=Object.keys(IXN).map(k=>'I:'+k);
 const STOCKS='AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO JPM V MA LLY UNH XOM JNJ WMT PG HD COST NFLX AMD INTC ORCL CRM ADBE PEP KO DIS BA NKE MCD PYPL UBER ABNB SHOP COIN PLTR MSTR IBM CSCO QCOM T VZ GS MS C BAC WFC CVX PFE MRK ABBV TSM BABA TM SONY SPY QQQ DIA IWM VOO VTI GLD SLV USO TLT ARKK'.split(' ').map(s=>'S:'+s);
 const COMM=['XAU/USD','XAG/USD','XPT/USD','XPD/USD','XAU/EUR'];
 const FXC='EUR USD GBP JPY CHF AUD CAD NZD PLN UAH CZK HUF SEK NOK DKK TRY CNY HKD SGD INR KRW MXN BRL ZAR ILS THB IDR RON BGN ISK PHP MYR'.split(' ');
@@ -924,9 +930,9 @@ const W={};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),4000)};
 const fmt=(p,d=prec)=>p==null?'—':p.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const precOf=(p,s)=>s&&isSt(s)?2:s&&isFx(s)?(p>=20?3:5):p<0.01?7:p<1?5:p<10?4:2;
-const lbl=s=>isSt(s)?s.slice(2):isFx(s)?s:short(s)[0];
-const short=s=>{if(isSt(s))return[s.slice(2),''];if(isFx(s))return s.split('/');const m0=s.match(/^(.+?)(USDT|USDC|FDUSD|TUSD|BUSD|BTC|ETH|BNB|EUR|TRY|BRL|JPY|GBP|AUD|UAH|ARS|PLN|RON|ZAR|MXN|COP|IDR|DAI)$/);if(m0)return[m0[1],m0[2]];const m=s.match(/^(.+?)(USDT|USDC|FDUSD|BTC|ETH|EUR)$/);return m?[m[1],m[2]]:[s,'']};
+const precOf=(p,s)=>s&&isIx(s)?(p>=1000?1:2):s&&isSt(s)?2:s&&isFx(s)?(p>=20?3:5):p<0.01?7:p<1?5:p<10?4:2;
+const lbl=s=>isSt(s)||isIx(s)?s.slice(2):isFx(s)?s:short(s)[0];
+const short=s=>{if(isSt(s)||isIx(s))return[s.slice(2),''];if(isFx(s))return s.split('/');const m0=s.match(/^(.+?)(USDT|USDC|FDUSD|TUSD|BUSD|BTC|ETH|BNB|EUR|TRY|BRL|JPY|GBP|AUD|UAH|ARS|PLN|RON|ZAR|MXN|COP|IDR|DAI)$/);if(m0)return[m0[1],m0[2]];const m=s.match(/^(.+?)(USDT|USDC|FDUSD|BTC|ETH|EUR)$/);return m?[m[1],m[2]]:[s,'']};
 
 const LW=FC;
 const base={autoSize:true,layout:{background:{type:'solid',color:'#0d1017'},textColor:'#8790a3',fontFamily:'IBM Plex Sans, sans-serif'},grid:{vertLines:{color:'#1a202b'},horzLines:{color:'#1a202b'}},rightPriceScale:{borderColor:"#242b38",minimumWidth:84},timeScale:{borderColor:'#242b38',timeVisible:true,secondsVisible:false,rightOffset:6},crosshair:{mode:0}};
@@ -1661,12 +1667,20 @@ async function ecbDaily(a,b){
   const pts=Object.keys(j.rates).sort().map(d=>({time:Date.parse(d+'T00:00:00Z')/1000,v:j.rates[d][b]})).filter(x=>x.v);
   return pts.map((x,i)=>{const o=i?pts[i-1].v:x.v;return{time:x.time,open:o,close:x.v,high:Math.max(o,x.v),low:Math.min(o,x.v),volume:0}});
 }
+async function ixSeries(sym,tf,n){
+  if(!API)throw new UserErr(tx('ixNeedSrv'));
+  const j=await getJSON(`${API}/api/ix/bars?sym=${encodeURIComponent(sym)}&tf=${tf}&n=${n}`);
+  if(!j.bars||!j.bars.length)throw new UserErr(tx('noData',{s:lbl(sym)}));
+  return j.bars;
+}
 async function tdSeries(sym,tf,n){
+  if(isIx(sym))return ixSeries(sym,tf,Math.max(n,2));
   const j=await getJSON(tdURL('time_series',{symbol:isSt(sym)?sym.slice(2):sym,interval:TDI[tf],outputsize:n,timezone:'UTC'}));
   if(j.status!=='ok')throw new UserErr('Twelve Data: '+(j.message||tx('tdErr')));
   return j.values.slice().reverse().map(v=>({time:Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close,volume:+(v.volume||0)}));
 }
 async function fetchBars(){
+  if(isIx(S.sym))return ixSeries(S.sym,S.tf,600);
   if(isSt(S.sym)){if(!tdOn())throw new UserErr(tx('needKey',{s:lbl(S.sym)}));return tdSeries(S.sym,S.tf,600)}
   if(isFx(S.sym)){
     if(tdOn())return tdSeries(S.sym,S.tf,600);
@@ -1687,7 +1701,7 @@ function startFeed(){
   const k=key;
   if(!LIVE){demoT=setInterval(demoTick,1000);return}
   if(isTD(S.sym)){
-    if(tdOn())fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},120000);
+    if(isIx(S.sym)||tdOn())fxT=setInterval(async()=>{try{const d=await tdSeries(S.sym,S.tf,2);if(key===k)d.forEach(tick)}catch(e){}},isIx(S.sym)?20000:120000);
     return;
   }
   try{
@@ -1706,7 +1720,7 @@ function tick(b){
 }
 function setStatus(){
   const st=$('#st');st.className='status '+(LIVE?'live':'demo');
-  $('#stx').textContent=tx(!LIVE?'demo':isSt(S.sym)?'stTd':!isFx(S.sym)?'live':tdOn()?'fxTd':'fxEcb');
+  $('#stx').textContent=tx(!LIVE?'demo':isIx(S.sym)?'ixCap':isSt(S.sym)?'stTd':!isFx(S.sym)?'live':tdOn()?'fxTd':'fxEcb');
   $('#note').hidden=LIVE;
 }
 async function load(prev){
@@ -1776,6 +1790,7 @@ async function refreshList(){
     try{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify([...new Set([...S.fav.filter(s=>!isTD(s)),...(isTD(S.sym)?[]:[S.sym])])])));
       if(r.ok)(await r.json()).forEach(t=>W[t.symbol]={p:+t.lastPrice,c:+t.priceChangePercent});}catch(e){}
     try{await refreshFx()}catch(e){}
+    try{const IL=[...new Set([...S.fav.filter(isIx),...(isIx(S.sym)?[S.sym]:[])])];if(API&&IL.length){const j=await getJSON(`${API}/api/ix/quote?syms=${encodeURIComponent(IL.join(','))}`);Object.keys(j).forEach(k=>W[k]=j[k])}}catch(e){}
   }else [...new Set([...S.fav,S.sym])].forEach(s=>{const w=W[s]||(W[s]={p:BASE[s]||(isSt(s)?100:isFx(s)?1:50),c:rnd()*(isFx(s)?.6:4)});w.p*=1+rnd()*(isFx(s)?.0003:.002);w.c+=rnd()*.02});
   renderList();if(bars.length)setHeader();
 }
@@ -1817,17 +1832,17 @@ function parseSym(v){
   v=v.toUpperCase().replace(/[^A-Z0-9/]/g,'');if(!v)return null;
   const m=v.replace('/','').match(/^([A-Z]{3})([A-Z]{3})$/);
   if(m&&FIAT.has(m[1])&&FIAT.has(m[2]))return m[1]+'/'+m[2];
-  v=v.replace(/\//g,'');if(STOCKS.includes('S:'+v))return 'S:'+v;if(CRYPTO.includes(v))return v;if(!/(USDT|USDC|FDUSD|BTC|ETH|EUR)$/.test(v)||v.length<5)v+='USDT';return v;
+  v=v.replace(/\//g,'');if(IXN[v])return 'I:'+v;{const A={DAX:'GER40',DE40:'GER40',GER30:'GER40',NASDAQ:'NAS100',NDX:'NAS100',US100:'NAS100',NQ:'NAS100',SPX:'US500',SP500:'US500',SPX500:'US500',DOW:'US30',DJI:'US30',DJ30:'US30',FTSE:'UK100',NIKKEI:'JP225',J225:'JP225',CAC:'FRA40',CAC40:'FRA40',STOXX50:'EU50'};if(A[v])return 'I:'+A[v]}if(STOCKS.includes('S:'+v))return 'S:'+v;if(CRYPTO.includes(v))return v;if(!/(USDT|USDC|FDUSD|BTC|ETH|EUR)$/.test(v)||v.length<5)v+='USDT';return v;
 }
 let sCat='all',tdRes=[],tdT=0,tdQ='';
-const typeOf=s=>isSt(s)?'st':isCm(s)?'cm':isFx(s)?'fx':'cr';
+const typeOf=s=>isIx(s)?'ix':isSt(s)?'st':isCm(s)?'cm':isFx(s)?'fx':'cr';
 function tdSearch(q){clearTimeout(tdT);if(!LIVE||q.length<1||(sCat!=='all'&&sCat!=='st'))return;tdT=setTimeout(async()=>{try{const j=await getJSON(`https://api.twelvedata.com/symbol_search?symbol=${encodeURIComponent(q)}&outputsize=20${S.tdKey?'&apikey='+encodeURIComponent(S.tdKey):''}`);tdRes=(j.data||[]).filter(x=>/stock|etf|fund|index/i.test(x.instrument_type||'')&&/United States|^$/.test(x.country||'United States')).map(x=>({s:'S:'+x.symbol,n:x.instrument_name}));tdQ=q;if(searchOpen)showRes()}catch(e){}},350)}
 function searchFor(q){
   const n=norm(q);
-  if(!n&&sCat!=='all'){const L={cr:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','TRXUSDT','TONUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','SUIUSDT','PEPEUSDT','SHIBUSDT','LTCUSDT'],fx:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','NZD/USD','EUR/GBP','EUR/JPY','GBP/JPY','USD/PLN','USD/UAH','EUR/UAH','USD/TRY','USD/CNY'],cm:COMM,st:STOCKS}[sCat];return L}
+  if(!n&&sCat!=='all'){const L={cr:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','TRXUSDT','TONUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','SUIUSDT','PEPEUSDT','SHIBUSDT','LTCUSDT'],fx:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','NZD/USD','EUR/GBP','EUR/JPY','GBP/JPY','USD/PLN','USD/UAH','EUR/UAH','USD/TRY','USD/CNY'],cm:COMM,st:STOCKS,ix:IDXS}[sCat];return L}
   if(!n)return [...S.fav,...['BTCUSDT','ETHUSDT','EUR/USD','GBP/USD','USD/JPY','USD/UAH','SOLUSDT','XRPUSDT'].filter(s=>!S.fav.includes(s))].slice(0,14);
-  const pool=sCat==='cr'?CRYPTO:sCat==='fx'?FX_ALL:sCat==='cm'?COMM:sCat==='st'?STOCKS:[...COMM,...STOCKS,...FX_ALL,...CRYPTO];
-  const all=[...new Set([...pool,...((sCat==='all'||sCat==='st')&&tdQ===q?tdRes.map(x=>x.s):[])])],sc=s=>{const k=norm(s);if(!k.includes(n))return -1;let v=k.startsWith(n)?100:50;if(isFav(s))v+=30;if(/USDT$/.test(s))v+=10;if(isFx(s)&&/USD|EUR|UAH/.test(s))v+=8;if(isSt(s)&&k.slice(1)===n)v+=60;if(isCm(s))v+=6;return v-k.length*.1};
+  const pool=sCat==='cr'?CRYPTO:sCat==='fx'?FX_ALL:sCat==='cm'?COMM:sCat==='st'?STOCKS:sCat==='ix'?IDXS:[...IDXS,...COMM,...STOCKS,...FX_ALL,...CRYPTO];
+  const all=[...new Set([...pool,...((sCat==='all'||sCat==='st')&&tdQ===q?tdRes.map(x=>x.s):[])])],sc=s=>{const k=norm(s)+(isIx(s)?norm(IXN[s.slice(2)]||''):'');if(!k.includes(n))return -1;let v=k.startsWith(n)?100:50;if(isFav(s))v+=30;if(/USDT$/.test(s))v+=10;if(isFx(s)&&/USD|EUR|UAH/.test(s))v+=8;if(isSt(s)&&k.slice(1)===n)v+=60;if(isCm(s))v+=6;if(isIx(s))v+=12;return v-k.length*.1};
   const r=all.map(s=>[s,sc(s)]).filter(x=>x[1]>=0).sort((a,b)=>b[1]-a[1]).slice(0,60).map(x=>x[0]);
   const ps=parseSym(q);if(ps&&!r.includes(ps)&&(sCat==='all'||sCat===typeOf(ps)))r.push(ps);
   tdSearch(q.trim());
@@ -1835,10 +1850,10 @@ function searchFor(q){
 }
 function showRes(){
   resList=searchFor($('#q').value);resAct=Math.min(resAct,Math.max(resList.length-1,0));
-  $('#res').innerHTML=resList.map((s,i)=>{const[a,q]=short(s);return `<div class="ri ${i===resAct?'act':''}" data-pick="${esc(s)}"><span><b>${esc(a)}</b>${q?`<small>/${esc(q)}</small>`:''}${isSt(s)&&tdRes.find(x=>x.s===s)?`<small style="display:block;font-size:11px">${esc(tdRes.find(x=>x.s===s).n)}</small>`:''}</span>${W[s]&&W[s].p!=null?`<span class="num" style="font-size:12px;text-align:right">${esc(fmt(W[s].p,precOf(W[s].p,s)))}<br><span style="color:${W[s].c>=0?'var(--up)':'var(--down)'}">${(W[s].c>=0?'+':'')+W[s].c.toFixed(2)}%</span></span>`:`<span class="k">${tx({st:'stock',cm:'comm',fx:'forex',cr:'crypto'}[typeOf(s)])}</span>`}<button class="st ${isFav(s)?'on':''}" data-star="${esc(s)}" aria-label="${tx('fav')}">${isFav(s)?STAR:STARO}</button></div>`}).join('')||`<div class="ri"><span class="none">${tx('nothing')}</span></div>`;
+  $('#res').innerHTML=resList.map((s,i)=>{const[a,q]=short(s);return `<div class="ri ${i===resAct?'act':''}" data-pick="${esc(s)}"><span><b>${esc(a)}</b>${q?`<small>/${esc(q)}</small>`:''}${isIx(s)?`<small style="display:block;font-size:11px">${esc(IXN[s.slice(2)].split(' ').slice(0,3).join(' '))}</small>`:''}${isSt(s)&&tdRes.find(x=>x.s===s)?`<small style="display:block;font-size:11px">${esc(tdRes.find(x=>x.s===s).n)}</small>`:''}</span>${W[s]&&W[s].p!=null?`<span class="num" style="font-size:12px;text-align:right">${esc(fmt(W[s].p,precOf(W[s].p,s)))}<br><span style="color:${W[s].c>=0?'var(--up)':'var(--down)'}">${(W[s].c>=0?'+':'')+W[s].c.toFixed(2)}%</span></span>`:`<span class="k">${tx({st:'stock',cm:'comm',fx:'forex',cr:'crypto',ix:'indices'}[typeOf(s)])}</span>`}<button class="st ${isFav(s)?'on':''}" data-star="${esc(s)}" aria-label="${tx('fav')}">${isFav(s)?STAR:STARO}</button></div>`}).join('')||`<div class="ri"><span class="none">${tx('nothing')}</span></div>`;
   searchOpen=true;
 }
-function renderSCats(){$('#scats').innerHTML=[['all','catAll'],['cr','crypto'],['fx','forex'],['st','stocks'],['cm','comm']].map(([k,l])=>`<button data-sc="${k}" class="${sCat===k?'on':''}">${esc(tx(l))}</button>`).join('');const nk=(sCat==='st'||sCat==='cm')&&!tdOn();$('#sknote').hidden=!nk;if(nk)$('#sknote').textContent=tx('stNeedKey')}
+function renderSCats(){$('#scats').innerHTML=[['all','catAll'],['cr','crypto'],['fx','forex'],['ix','indices'],['st','stocks'],['cm','comm']].map(([k,l])=>`<button data-sc="${k}" class="${sCat===k?'on':''}">${esc(tx(l))}</button>`).join('');const nk=(sCat==='st'||sCat==='cm')&&!tdOn();$('#sknote').hidden=!nk;if(nk)$('#sknote').textContent=tx('stNeedKey')}
 $('#scats').onclick=e=>{const b=e.target.closest('[data-sc]');if(!b)return;sCat=b.dataset.sc;resAct=0;renderSCats();showRes()};
 function closeRes(){$('#symp').hidden=true;searchOpen=false;setTimeout(()=>{symTarget=-1},0)}
 function openSym(){$('#q').value='';resAct=0;renderSCats();$('#symp').hidden=false;showRes();if(matchMedia('(hover:hover)').matches)setTimeout(()=>$('#q').focus(),30)}
@@ -1981,6 +1996,7 @@ if(![1,2,4].includes(S.lay))S.lay=1;
 if(!Array.isArray(S.mp)||S.mp.length<3)S.mp=[{sym:'ETHUSDT',tf:'1h'},{sym:'EUR/USD',tf:'1d'},{sym:'SOLUSDT',tf:'1h'}];
 const MP=[];
 async function mpFetch(sym,tf){
+  if(isIx(sym))return{b:await ixSeries(sym,tf,300),tf};
   if(isSt(sym)){if(!tdOn())throw new UserErr(tx('needKey',{s:lbl(sym)}));return{b:await tdSeries(sym,tf,300),tf}}
   if(isFx(sym)){
     if(tdOn())return{b:await tdSeries(sym,tf,300),tf};
@@ -2028,7 +2044,7 @@ function paneTick(p,k,b){
 function paneFeed(p,k){
   const c=S.mp[p.i];
   if(!LIVE){p.t=setInterval(()=>{const l=p.bars[p.bars.length-1];if(!l)return;const v=l.close*(1+(Math.random()-.5)*.0015);paneTick(p,k,{...l,close:v,high:Math.max(l.high,v),low:Math.min(l.low,v)})},1500);return}
-  if(isTD(c.sym)){if(tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},120000);return}
+  if(isTD(c.sym)){if(isIx(c.sym)||tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},isIx(c.sym)?30000:120000);return}
   try{p.ws=new WebSocket(`wss://stream.binance.com:9443/ws/${c.sym.toLowerCase()}@kline_${c.tf}`);
     p.ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m)paneTick(p,k,{time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
     p.ws.onclose=()=>{if(p.key===k)setTimeout(()=>{if(p.key===k&&!p.el.hidden)paneFeed(p,k)},3000)}}catch(e){}
@@ -2251,8 +2267,8 @@ const REF={
   prop:[{n:'FTMO',u:'https://join.ftmo.com/ExTFtmUALTRqzJojcLej'},{n:'FundingPips',u:'https://app.fundingpips.com/register?referral_code=J64C3NF7'}]
 };
 const okU=x=>/^https:\/\//.test(x.u);
-const refFor=s=>(REF[isSt(s)?'st':isFx(s)?'fx':'cr']||[]).filter(okU);
-const propFor=s=>isFx(s)?(REF.prop||[]).filter(okU):[];
+const refFor=s=>(REF[isSt(s)?'st':isFx(s)||isIx(s)?'fx':'cr']||[]).filter(okU);
+const propFor=s=>isFx(s)||isIx(s)?(REF.prop||[]).filter(okU):[];
 function updTrade(){$('#trb').hidden=!(refFor(S.sym).length+propFor(S.sym).length)}
 $('#trb').onclick=()=>{const f=$('#trp');f.hidden=!f.hidden;if(f.hidden)return;
   const li=x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`,pr=propFor(S.sym);
@@ -2263,7 +2279,7 @@ $('#trl').addEventListener('click',e=>{const a=e.target.closest('a');if(a)try{if
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#trp')&&!e.target.closest('#trb'))$('#trp').hidden=true});
 // deep links: ?s=EURUSD&tf=1h
 (()=>{try{const q=new URLSearchParams(location.search),sp=q.get('s'),tf=q.get('tf');
-  if(sp){let v=sp.toUpperCase().replace(/[^A-Z0-9/:.]/g,'');const m=v.match(/^([A-Z]{3})([A-Z]{3})$/);if(m&&COMM.includes(m[1]+'/'+m[2]))v=m[1]+'/'+m[2];else if(!v.includes('/')&&!v.startsWith('S:'))v=parseSym(v);if(v)S.sym=v}if(tf&&TF[tf])S.tf=tf;
+  if(sp){let v=sp.toUpperCase().replace(/[^A-Z0-9/:.]/g,'');const m=v.match(/^([A-Z]{3})([A-Z]{3})$/);if(m&&COMM.includes(m[1]+'/'+m[2]))v=m[1]+'/'+m[2];else if(v.startsWith('I:')){if(!IXN[v.slice(2)])v=null}else if(!v.includes('/')&&!v.startsWith('S:'))v=parseSym(v);if(v)S.sym=v}if(tf&&TF[tf])S.tf=tf;
   if(sp||tf)history.replaceState(null,'',location.pathname)}catch(e){}})();
 
 // --- share chart link
