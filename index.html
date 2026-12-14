@@ -1293,13 +1293,14 @@ function drawText(d,P){
   }
   ctx.restore();
 }
-function drawPos(d,P){
+function drawPos(d,P,on){
     const [e,t,s]=P,x0=Math.min(e.x,t.x),wd=Math.abs(t.x-e.x),E=d.pts[0].p,T=d.pts[1].p,St=d.pts[2].p,cu=d.cu||'#26a69a',cd=d.cd||'#ef5350',op=d.op??.22;
     ctx.setLineDash([]);
     ctx.fillStyle=rgba(cu,op);ctx.fillRect(x0,Math.min(e.y,t.y),wd,Math.abs(t.y-e.y));
     ctx.fillStyle=rgba(cd,op);ctx.fillRect(x0,Math.min(e.y,s.y),wd,Math.abs(s.y-e.y));
     ctx.strokeStyle='#8790a3';ctx.lineWidth=1;path([{x:x0,y:e.y},{x:x0+wd,y:e.y}]);
     const cx=x0+wd/2,rr=Math.abs(T-E)/Math.max(Math.abs(St-E),1e-12),up=t.y<e.y;
+    if(!on)return;   // unselected: values live on the price scale only (posTags)
     label(tx('target')+' '+fmt(T)+' ('+pct(E,T)+')',cx,t.y+(up?-12:12),rgba(cu,.92));
     label(tx('stop')+' '+fmt(St)+' ('+pct(E,St)+')',cx,s.y+(up?12:-12),rgba(cd,.92));
     label((d.type==='long'?tx('longW'):tx('shortW'))+' · R/R '+rr.toFixed(2),cx,e.y+(up?11:-11),'#3a4252');
@@ -1309,7 +1310,7 @@ function drawOne(d,on){
   const P=d.pts.map(q=>({x:X(q.t),y:Y(q.p)}));if(P.some(q=>q.x==null||q.y==null))return;
   const c=colOf(d),w=d.w||(spec.n===0?2.5:1.6);
   ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=w;ctx.setLineDash(DASH(d.ls,w));ctx.lineJoin='round';ctx.lineCap=d.ls==='dot'?'round':'butt';
-  try{if(spec.legacy)drawPos(d,P);else spec.draw(P,d,c)}catch(err){if(window.__dbgDraw)console.error('DRAW '+d.type+': '+err.message)}
+  try{if(spec.legacy)drawPos(d,P,on||draftIs(d));else spec.draw(P,d,c)}catch(err){if(window.__dbgDraw)console.error('DRAW '+d.type+': '+err.message)}
   ctx.restore();ctx.setLineDash([]);
   if((spec.tb==='line'||spec.tb==='box')&&!draftIs(d))drawText(d,P);
   if(on)P.forEach(q=>{ctx.beginPath();ctx.arc(q.x,q.y,4.5,0,7);ctx.fillStyle=TH.bg;ctx.fill();ctx.strokeStyle=spec.legacy?'#8790a3':c;ctx.lineWidth=2;ctx.stroke()});
@@ -1384,10 +1385,24 @@ function render(){
       ctx.save();ctx.strokeStyle=S.theme==='light'?'rgba(19,23,34,.55)':'rgba(231,234,240,.55)';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(Math.round(hx)+.5,0);ctx.lineTo(Math.round(hx)+.5,PH);ctx.moveTo(0,Math.round(hy)+.5);ctx.lineTo(PW,Math.round(hy)+.5);ctx.stroke();ctx.restore();
       ctx.beginPath();ctx.arc(hx,hy,aim?7:5,0,7);ctx.fillStyle=S.magnet===2?'#f7c948':S.magnet===1?'#ffb74d':(aim?'rgba(41,98,255,.35)':'rgba(255,255,255,.0)');ctx.fill();ctx.strokeStyle=S.magnet?TH.bg:'#2962ff';ctx.lineWidth=2;ctx.stroke();
       label(fmt(hov.p),PW-2,hy,'#2962ff','right')}}
-    ctx.restore()}
+    ctx.restore();posTags(w)}
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
+// long/short positions: target / entry / stop values as tags on the price scale
+function posTags(w){
+  const L=cur().filter(d=>d.type==='long'||d.type==='short');if(!L.length)return;
+  const aw=w-PW;if(aw<20)return;
+  ctx.save();ctx.font='11px system-ui,-apple-system,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+  L.forEach(d=>{
+    if(X(d.pts[0].t)==null&&X(d.pts[1].t)==null)return;
+    [[d.pts[1].p,d.cu||'#26a69a'],[d.pts[0].p,'#5d6577'],[d.pts[2].p,d.cd||'#ef5350']].forEach(([p,c])=>{
+      const y=Y(p);if(y==null||y<8||y>PH-8)return;
+      ctx.fillStyle=c;ctx.fillRect(PW+1,Math.round(y-9),aw-2,18);ctx.fillStyle='#fff';ctx.fillText(fmt(p),PW+aw/2,y+.5);
+    });
+  });
+  ctx.restore();
+}
 function segD(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((px-a.x)*dx+(py-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a.x-t*dx,py-a.y-t*dy)}
 function inPoly(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/((b.y-a.y)||1e-9)+a.x))c=!c}return c}
 function body(d,x,y,tol=7){
@@ -1601,12 +1616,21 @@ $('#dsx').onclick=()=>{$('#dsp').hidden=true};
 $('#dsp').addEventListener('click',e=>{if(e.target.id==='dsp')$('#dsp').hidden=true});
 $('#selcfg').onclick=()=>{if(sel)openDs(sel)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#dsp').hidden=true});
-let lastTap={d:null,t:0},hintShown=false;
+let lastTap={d:null,t:0},hintShown=false,pendTap=null;
+addEventListener('pointerup',e=>{const q=pendTap;pendTap=null;if(!q||tool!=='cursor'||drag)return;
+  if(Math.hypot(e.clientX-q.x,e.clientY-q.y)<10&&Date.now()-q.t<450){
+    const now=Date.now();if(lastTap.d===q.d&&now-lastTap.t<400){lastTap={d:null,t:0};openDs(q.d);return}lastTap={d:q.d,t:now};
+    sel=q.d;updSel();if(!hintShown){hintShown=true;toast(tx('dblHint'))}}},true);
+addEventListener('pointercancel',()=>{pendTap=null},true);
 function grab(e){
   if(tool!=='cursor'||drag)return;
   if(e.target.closest&&e.target.closest('#selbar,#polyok,#fbar'))return;
-  const p=e.touches?e.touches[0]:e,[x,y]=xy(p),h=hit(x,y,!!e.touches||e.pointerType==='touch');
+  const touch=!!e.touches||e.pointerType==='touch'||e.pointerType==='pen';
+  const p=e.touches?e.touches[0]:e,[x,y]=xy(p),h=hit(x,y,touch);
   if(!h){if(sel&&e.type==='pointerdown'){sel=null;updSel()}return}
+  if(touch&&h.d!==sel){   // let the chart pan/zoom; select only on a clean tap (pointerup)
+    if(e.type==='pointerdown'){if(sel){sel=null;updSel()}pendTap={d:h.d,x:p.clientX,y:p.clientY,t:Date.now()}}
+    return}
   e.stopPropagation();if(e.cancelable)e.preventDefault();
   if(e.type!=='pointerdown')return;
   const now=Date.now();if(lastTap.d===h.d&&now-lastTap.t<400){lastTap={d:null,t:0};openDs(h.d);return}lastTap={d:h.d,t:now};
