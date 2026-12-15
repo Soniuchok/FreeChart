@@ -988,6 +988,140 @@ const FX_ALL=[];FXC.forEach(a=>FXC.forEach(b=>{if(a!==b)FX_ALL.push(a+'/'+b)}));
 let CRYPTO='BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT ADAUSDT TRXUSDT TONUSDT AVAXUSDT LINKUSDT DOTUSDT LTCUSDT SHIBUSDT PEPEUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT UNIUSDT ATOMUSDT ETCUSDT XLMUSDT FILUSDT ETHBTC BTCEUR ETHEUR'.split(' ');
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','2h':'2h','4h':'4h','1d':'1day','1w':'1week','1M':'1month'};
 const IPD={ema20:{p:20,c:'#f7c948'},ema50:{p:50,c:'#ab47bc'},sma200:{p:200,c:'#42a5f5'},bb:{p:20,m:2,c:'#78909c'},vol:{},rsi:{p:14,hi:70,lo:30,c:'#ab47bc'},macd:{f:12,s:26,g:9,c:'#2962ff',c2:'#f7c948'},fract:{n:3,up:'#26a69a',dn:'#ef5350',st:true,m:2,lb:true,v:2},stoch:{k:14,sm:3,d:3,hi:80,lo:20,c:'#2962ff',c2:'#ff9800'},atr:{p:14,c:'#ef5350'},vwap:{c:'#e040fb'},ichi:{t:9,k:26,b:52,sh:26,tc:'#2962ff',kc:'#b71c1c',ch:true,cu:'#26a69a',cd:'#ef5350'},vp:{rows:24,w:28,c:'#5c7ca3',c2:'#f7c948'},sig:{n:20,cb:'#26a69a',cs:'#ef5350'},sess:{asia:true,as:'00:00',ae:'09:00',ac:'#f7c948',lon:true,ls:'07:00',le:'16:00',lc:'#2962ff',ny:true,ns:'12:00',ne:'21:00',nc:'#ef5350'}};
+// --- TradingView-style built-in indicators. 'main' ones are drawn on the chart canvas, 'sub' ones use the lower panel.
+const GEN=(()=>{
+  const B='#2962ff',O='#ff6d00',R='#f50057',G='#26a69a',Rd='#ef5350',V='#ab47bc',Yl='#f7c948';
+  const D={},def=(id,pane,name,kw,d,ps,calc)=>{D[id]={pane,name,kw,d,ps,calc}};
+  const P1=[['p','period','num',1,500],['c','color','color']];
+  // ---- helpers (arrays aligned to bars, null = not enough data)
+  const nz=x=>x==null||!isFinite(x)?null:x;
+  const C=()=>bars.map(b=>b.close),H=()=>bars.map(b=>b.high),Lo=()=>bars.map(b=>b.low),Vo=()=>bars.map(b=>b.volume||0);
+  const HL2=()=>bars.map(b=>(b.high+b.low)/2),HLC3=()=>bars.map(b=>(b.high+b.low+b.close)/3);
+  const TR=()=>bars.map((b,i)=>i?Math.max(b.high-b.low,Math.abs(b.high-bars[i-1].close),Math.abs(b.low-bars[i-1].close)):b.high-b.low);
+  const map2=(a,b,f)=>a.map((x,i)=>x==null||b[i]==null?null:nz(f(x,b[i],i)));
+  const rma=(v,p)=>{let r=null,n=0,s=0;return v.map(x=>{if(x==null)return r==null?null:r;if(r==null){s+=x;n++;if(n<p)return null;r=s/p;return r}r=(r*(p-1)+x)/p;return r})};
+  const emaV=(v,p)=>ema(v,Math.max(1,p));
+  const smaV=(v,p)=>smaN(v,Math.max(1,p));
+  const sum=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let s=0;for(let j=i-p+1;j<=i;j++){if(v[j]==null)return null;s+=v[j]}return s});
+  const wma=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let s=0,w=0;for(let j=0;j<p;j++){const x=v[i-p+1+j];if(x==null)return null;s+=x*(j+1);w+=j+1}return s/w});
+  const sd=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let m=0;for(let j=i-p+1;j<=i;j++){if(v[j]==null)return null;m+=v[j]}m/=p;let q=0;for(let j=i-p+1;j<=i;j++)q+=(v[j]-m)**2;return Math.sqrt(q/p)});
+  const hh=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let m=-Infinity;for(let j=i-p+1;j<=i;j++)if(v[j]>m)m=v[j];return m});
+  const ll=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let m=Infinity;for(let j=i-p+1;j<=i;j++)if(v[j]<m)m=v[j];return m});
+  const lag=(v,k)=>v.map((_,i)=>i-k>=0?v[i-k]:null);
+  const chg=(v,k=1)=>v.map((x,i)=>i-k>=0&&x!=null&&v[i-k]!=null?x-v[i-k]:null);
+  const roc=(v,k)=>v.map((x,i)=>i-k>=0&&v[i-k]?100*(x-v[i-k])/v[i-k]:null);
+  const cum=v=>{let s=0;return v.map(x=>(s+=x||0))};
+  const linreg=(v,p)=>v.map((_,i)=>{if(i<p-1)return null;let sx=0,sy=0,sxy=0,sxx=0;for(let j=0;j<p;j++){const y=v[i-p+1+j];if(y==null)return null;sx+=j;sy+=y;sxy+=j*y;sxx+=j*j}const k=(p*sxy-sx*sy)/(p*sxx-sx*sx||1),a=(sy-k*sx)/p;return a+k*(p-1)});
+  const swma=v=>v.map((_,i)=>i<3||v[i]==null||v[i-3]==null?null:(v[i-3]+2*v[i-2]+2*v[i-1]+v[i])/6);
+  const mfv=()=>bars.map(b=>b.high===b.low?0:((b.close-b.low)-(b.high-b.close))/(b.high-b.low)*(b.volume||0));
+  const stoch=(s,h,l,p)=>s.map((x,i)=>{if(i<p-1||x==null)return null;let a=-Infinity,z=Infinity;for(let j=i-p+1;j<=i;j++){if(h[j]==null)return null;if(h[j]>a)a=h[j];if(l[j]<z)z=l[j]}return a===z?50:(x-z)/(a-z)*100});
+  const L=(v,c,w)=>({v,c,w}),hist=(v,col)=>({v,col});
+  const sign=(a,b)=>x=>x==null?null:hexA(x>=0?a:b,.65);
+  // ================= overlays (main pane) =================
+  def('sma','main',p=>'SMA '+p.p,'sma simple moving average ковзна середня',{p:50,c:'#2196f3'},P1,p=>({l:[L(smaV(C(),+p.p),p.c)]}));
+  def('wma','main',p=>'WMA '+p.p,'wma weighted moving average зважена',{p:9,c:'#ff9800'},P1,p=>({l:[L(wma(C(),+p.p),p.c)]}));
+  def('hma','main',p=>'Hull MA '+p.p,'hma hull moving average халл',{p:9,c:'#00bcd4'},P1,p=>{const n=+p.p,c=C(),a=wma(c,Math.max(1,Math.round(n/2))),b=wma(c,n);return{l:[L(wma(map2(a,b,(x,y)=>2*x-y),Math.max(1,Math.round(Math.sqrt(n)))),p.c)]}});
+  def('dema','main',p=>'DEMA '+p.p,'dema double exponential moving average',{p:9,c:'#43a047'},P1,p=>{const e=emaV(C(),+p.p),e2=emaV(e,+p.p);return{l:[L(map2(e,e2,(a,b)=>2*a-b),p.c)]}});
+  def('tema','main',p=>'TEMA '+p.p,'tema triple exponential moving average',{p:9,c:'#8e24aa'},P1,p=>{const e=emaV(C(),+p.p),e2=emaV(e,+p.p),e3=emaV(e2,+p.p);return{l:[L(e.map((x,i)=>x==null||e2[i]==null||e3[i]==null?null:3*x-3*e2[i]+e3[i]),p.c)]}});
+  def('alma','main',p=>'ALMA '+p.p,'alma arnaud legoux moving average',{p:9,off:.85,sg:6,c:'#e91e63'},[['p','period','num',1,500],['off','offsetK','num',0,1,.05],['sg','sigma','num',1,20],['c','color','color']],p=>{const n=+p.p,m=(+p.off)*(n-1),s=n/(+p.sg||6),w=[];let ws=0;for(let j=0;j<n;j++){w.push(Math.exp(-((j-m)**2)/(2*s*s)));ws+=w[j]}const c=C();return{l:[L(c.map((_,i)=>{if(i<n-1)return null;let t=0;for(let j=0;j<n;j++)t+=c[i-n+1+j]*w[j];return t/ws}),p.c)]}});
+  def('smma','main',p=>'SMMA '+p.p,'smma rma smoothed moving average згладжена',{p:7,c:'#673ab7'},P1,p=>({l:[L(rma(C(),+p.p),p.c)]}));
+  def('lsma','main',p=>'LSMA '+p.p,'lsma least squares moving average linear regression',{p:25,c:'#2962ff'},P1,p=>({l:[L(linreg(C(),+p.p),p.c)]}));
+  def('vwma','main',p=>'VWMA '+p.p,'vwma volume weighted moving average',{p:20,c:'#795548'},P1,p=>{const c=C(),v=Vo(),n=+p.p,cv=sum(c.map((x,i)=>x*v[i]),n),vs=sum(v,n),sm=smaV(c,n);return{l:[L(cv.map((x,i)=>vs[i]?x/vs[i]:sm[i]),p.c)]}});
+  def('mcg','main',p=>'McGinley '+p.p,'mcginley dynamic мак гінлі',{p:14,c:'#009688'},P1,p=>{const c=C(),e=emaV(c,+p.p);let m=null;return{l:[L(c.map((x,i)=>{if(m==null){m=e[i];return m}m=m+(x-m)/((+p.p)*Math.pow(x/m,4));return nz(m)}),p.c)]}});
+  def('kc','main',p=>`Keltner ${p.p}, ${p.m}`,'keltner channels кельтнер канал',{p:20,m:2,a:10,c:B},[['p','period','num',1,500],['m','mult','num',.1,10,.1],['a','atrLen','num',1,200],['c','color','color']],p=>{const mid=emaV(C(),+p.p),at=rma(TR(),+p.a);return{l:[L(map2(mid,at,(x,a)=>x+a*p.m),p.c),L(mid,p.c,1),L(map2(mid,at,(x,a)=>x-a*p.m),p.c)],f:[0,2]}});
+  def('dc','main',p=>'Donchian '+p.p,'donchian channels канал дончіана',{p:20,c:B},P1,p=>{const u=hh(H(),+p.p),d=ll(Lo(),+p.p);return{l:[L(u,p.c),L(map2(u,d,(a,b)=>(a+b)/2),O,1),L(d,p.c)],f:[0,2]}});
+  def('env','main',p=>`Envelopes ${p.p}, ${p.pc}%`,'envelopes конверти конверты',{p:20,pc:10,c:B},[['p','period','num',1,500],['pc','pct','num',.1,50,.1],['c','color','color']],p=>{const m=smaV(C(),+p.p),k=(+p.pc)/100;return{l:[L(m.map(x=>x==null?null:x*(1+k)),p.c),L(m,O,1),L(m.map(x=>x==null?null:x*(1-k)),p.c)],f:[0,2]}});
+  def('pch','main',p=>'Price Channel '+p.p,'price channel ціновий канал',{p:20,c:'#ef6c00'},P1,p=>({l:[L(lag(hh(H(),+p.p),1),p.c),L(lag(ll(Lo(),+p.p),1),p.c)]}));
+  def('psar','main',()=>'Parabolic SAR','parabolic sar параболік',{st:.02,inc:.02,mx:.2,c:B},[['st','step','num',.001,1,.001],['inc','stepInc','num',.001,1,.001],['mx','maxStep','num',.01,1,.01],['c','color','color']],p=>{
+    const n=bars.length,o=Array(n).fill(null);if(n<3)return{dots:o,c:p.c};let up=bars[1].close>=bars[0].close,af=+p.st,ep=up?bars[0].high:bars[0].low,sar=up?bars[0].low:bars[0].high;
+    for(let i=1;i<n;i++){const b=bars[i];sar=sar+af*(ep-sar);
+      if(up){sar=Math.min(sar,bars[i-1].low,i>1?bars[i-2].low:bars[i-1].low);if(b.low<sar){up=false;sar=ep;ep=b.low;af=+p.st}else if(b.high>ep){ep=b.high;af=Math.min(af+(+p.inc),+p.mx)}}
+      else{sar=Math.max(sar,bars[i-1].high,i>1?bars[i-2].high:bars[i-1].high);if(b.high>sar){up=true;sar=ep;ep=b.high;af=+p.st}else if(b.low<ep){ep=b.low;af=Math.min(af+(+p.inc),+p.mx)}}
+      o[i]=sar}
+    return{dots:o,c:p.c}});
+  def('st','main',p=>`Supertrend ${p.p}, ${p.m}`,'supertrend супертренд',{p:10,m:3,up:G,dn:Rd},[['p','atrLen','num',1,200],['m','mult','num',.1,20,.1],['up','upColor','color'],['dn','downColor','color']],p=>{
+    const at=rma(TR(),+p.p),n=bars.length,v=Array(n).fill(null),cs=Array(n).fill(null);let fu=null,fd=null,dir=1;
+    for(let i=0;i<n;i++){if(at[i]==null)continue;const b=bars[i],m=(b.high+b.low)/2,u=m-p.m*at[i],d=m+p.m*at[i],pc=i?bars[i-1].close:b.close;
+      fu=fu==null?u:(pc>fu?Math.max(u,fu):u);fd=fd==null?d:(pc<fd?Math.min(d,fd):d);
+      if(dir===1&&b.close<fu)dir=-1;else if(dir===-1&&b.close>fd)dir=1;v[i]=dir===1?fu:fd;cs[i]=dir===1?p.up:p.dn}
+    return{l:[{v,cs,w:2}]}});
+  def('chex','main',p=>`Chandelier Exit ${p.p}, ${p.m}`,'chandelier exit люстра стоп',{p:22,m:3,up:G,dn:Rd},[['p','atrLen','num',1,200],['m','mult','num',.1,20,.1],['up','upColor','color'],['dn','downColor','color']],p=>{
+    const n=bars.length,at=rma(TR(),+p.p),h=hh(C(),+p.p),l=ll(C(),+p.p),v=Array(n).fill(null),cs=Array(n).fill(null);let ls=null,ss=null,dir=1;
+    for(let i=0;i<n;i++){if(at[i]==null||h[i]==null)continue;const pc=i?bars[i-1].close:bars[i].close;let a=h[i]-p.m*at[i],b=l[i]+p.m*at[i];
+      if(ls!=null&&pc>ls)a=Math.max(a,ls);if(ss!=null&&pc<ss)b=Math.min(b,ss);const c=bars[i].close;if(ss!=null&&c>ss)dir=1;else if(ls!=null&&c<ls)dir=-1;ls=a;ss=b;v[i]=dir===1?a:b;cs[i]=dir===1?p.up:p.dn}
+    return{l:[{v,cs,w:1.6}]}});
+  def('alli','main',()=>'Williams Alligator','alligator алігатор аллигатор williams',{c:B,c2:Rd,c3:'#66bb6a'},[['c','jaw','color'],['c2','teeth','color'],['c3','lips','color']],p=>{const m=HL2();return{l:[{v:rma(m,13),c:p.c,sh:8},{v:rma(m,8),c:p.c2,sh:5},{v:rma(m,5),c:p.c3,sh:3}]}});
+  def('piv','main',()=>'Pivot Points Standard','pivot points півоти пивоты standard classic',{c:'#ff9800',lb:true},[['lb','hhLabels','bool'],['c','color','color']],p=>{
+    const sec=TF[S.tf],key=b=>{const d=new Date(b.time*1000);return sec<86400?d.getUTCFullYear()*1e4+d.getUTCMonth()*100+d.getUTCDate():sec<604800?Math.floor((b.time/86400+3)/7):sec<2592000?d.getUTCFullYear()*100+d.getUTCMonth():d.getUTCFullYear()};
+    const per=[];bars.forEach((b,i)=>{const k=key(b),q=per[per.length-1];if(!q||q.k!==k)per.push({k,i0:i,i1:i,h:b.high,l:b.low,c:b.close});else{q.i1=i;q.h=Math.max(q.h,b.high);q.l=Math.min(q.l,b.low);q.c=b.close}});
+    const segs=[];for(let j=1;j<per.length;j++){const a=per[j-1],q=per[j],pp=(a.h+a.l+a.c)/3,r=a.h-a.l;
+      [['P',pp],['R1',2*pp-a.l],['S1',2*pp-a.h],['R2',pp+r],['S2',pp-r],['R3',a.h+2*(pp-a.l)],['S3',a.l-2*(a.h-pp)]].forEach(([t,v])=>segs.push({i0:q.i0,i1:q.i1+(j===per.length-1?3:0),p:v,t:p.lb?t:'',c:p.c}))}
+    return{segs}});
+  def('lrc','main',p=>`Linear Regression ${p.p}`,'linear regression channel лінійна регресія канал',{p:100,m:2,c:B},[['p','period','num',10,1000],['m','mult','num',.1,10,.1],['c','color','color']],p=>{
+    const n=bars.length,k=Math.min(+p.p,n);if(k<3)return{};const c=C().slice(n-k);let sx=0,sy=0,sxy=0,sxx=0;c.forEach((y,j)=>{sx+=j;sy+=y;sxy+=j*y;sxx+=j*j});
+    const sl=(k*sxy-sx*sy)/(k*sxx-sx*sx||1),a=(sy-sl*sx)/k;let dv=0;c.forEach((y,j)=>{dv+=(y-(a+sl*j))**2});dv=Math.sqrt(dv/k)*p.m;const i0=n-k,i1=n-1;
+    return{tl:[{i0,p0:a,i1,p1:a+sl*(k-1),c:p.c},{i0,p0:a+dv,i1,p1:a+sl*(k-1)+dv,c:p.c},{i0,p0:a-dv,i1,p1:a+sl*(k-1)-dv,c:p.c}]}});
+  def('smc','main',p=>tx('smcName')+' '+p.n,'smc structure bos choch fractals swing структура фрактали фракталы злам',{n:5,wk:false,sw:true,up:G,dn:Rd},[['n','barsSide','num',1,50],['wk','wickBreak','bool'],['sw','hhLabels','bool'],['up','upColor','color'],['dn','downColor','color']],p=>{
+    const n=bars.length,k=Math.max(1,+p.n||5),tl=[],lab=[];let hi=null,lo=null,tr=0,ph=null,pl=null;
+    for(let t=0;t<n;t++){const i=t-k;
+      if(i>=k){let isH=true,isL=true;for(let j=1;j<=k;j++){if(!(bars[i].high>bars[i-j].high&&bars[i].high>=bars[i+j].high))isH=false;if(!(bars[i].low<bars[i-j].low&&bars[i].low<=bars[i+j].low))isL=false}
+        if(isH){hi={p:bars[i].high,i,x:false};if(p.sw)lab.push({i,p:hi.p,up:true,t:ph==null?'':hi.p>ph?'HH':'LH'});ph=hi.p}
+        if(isL){lo={p:bars[i].low,i,x:false};if(p.sw)lab.push({i,p:lo.p,up:false,t:pl==null?'':lo.p>pl?'HL':'LL'});pl=lo.p}}
+      const b=bars[t],up=p.wk?b.high:b.close,dn=p.wk?b.low:b.close;
+      if(hi&&!hi.x&&up>hi.p){hi.x=true;tl.push({i0:hi.i,p0:hi.p,i1:t,p1:hi.p,c:p.up,dash:tr<0,t:tr<0?'CHoCH':'BOS',up:true});tr=1}
+      if(lo&&!lo.x&&dn<lo.p){lo.x=true;tl.push({i0:lo.i,p0:lo.p,i1:t,p1:lo.p,c:p.dn,dash:tr>0,t:tr>0?'CHoCH':'BOS',up:false});tr=-1}}
+    return{tl,lab,lc:[p.up,p.dn]}});
+  // ================= oscillators (lower panel) =================
+  const lv=(...a)=>a;
+  def('stochrsi','sub',p=>`Stoch RSI ${p.p}`,'stochastic rsi стохастик',{p:14,k:3,d:3,c:B,c2:O},[['p','period','num',1,200],['k','smoothK','num',1,50],['d','smoothD','num',1,50],['c','color','color'],['c2','color2','color']],p=>{const r=rsi(C(),+p.p),k=smaV(stoch(r,r,r,+p.p),+p.k);return{l:[L(k,p.c),L(smaV(k,+p.d),p.c2)],lv:lv(80,20)}});
+  def('cci','sub',p=>'CCI '+p.p,'cci commodity channel index',{p:20,c:B},P1,p=>{const n=+p.p,tp=HLC3(),m=smaV(tp,n);return{l:[L(tp.map((x,i)=>{if(m[i]==null)return null;let d=0;for(let j=i-n+1;j<=i;j++)d+=Math.abs(tp[j]-m[i]);d/=n;return d?(x-m[i])/(.015*d):0}),p.c)],lv:lv(100,-100)}});
+  def('wr','sub',p=>'Williams %R '+p.p,'williams percent range %r',{p:14,c:V},P1,p=>{const h=hh(H(),+p.p),l=ll(Lo(),+p.p),c=C();return{l:[L(c.map((x,i)=>h[i]==null?null:h[i]===l[i]?-50:(h[i]-x)/(h[i]-l[i])*-100),p.c)],lv:lv(-20,-80)}});
+  def('mom','sub',p=>'Momentum '+p.p,'momentum моментум імпульс',{p:10,c:B},P1,p=>({l:[L(chg(C(),+p.p),p.c)],lv:lv(0)}));
+  def('roc','sub',p=>'ROC '+p.p,'roc rate of change швидкість зміни',{p:9,c:B},P1,p=>({l:[L(roc(C(),+p.p),p.c)],lv:lv(0)}));
+  def('mfi','sub',p=>'MFI '+p.p,'mfi money flow index грошовий потік',{p:14,c:V},P1,p=>{const tp=HLC3(),v=Vo(),n=+p.p,pos=tp.map((x,i)=>i&&x>tp[i-1]?x*v[i]:0),neg=tp.map((x,i)=>i&&x<tp[i-1]?x*v[i]:0),a=sum(pos,n),b=sum(neg,n);return{l:[L(map2(a,b,(x,y)=>x+y?100*x/(x+y):50),p.c)],lv:lv(80,20)}});
+  def('obv','sub',()=>'OBV','obv on balance volume балансовий обсяг',{c:B},[['c','color','color']],p=>{const c=C(),v=Vo();let s=0;return{l:[L(c.map((x,i)=>(s+=i?(x>c[i-1]?v[i]:x<c[i-1]?-v[i]:0):0)),p.c)]}});
+  def('dmi','sub',p=>`DMI / ADX ${p.p}`,'adx dmi directional movement di+ di- сила тренду',{p:14,c:R,c2:B,c3:O},[['p','period','num',1,200],['c','adxC','color'],['c2','plusDi','color'],['c3','minusDi','color']],p=>{
+    const n=+p.p,pd=bars.map((b,i)=>{if(!i)return 0;const u=b.high-bars[i-1].high,d=bars[i-1].low-b.low;return u>d&&u>0?u:0}),md=bars.map((b,i)=>{if(!i)return 0;const u=b.high-bars[i-1].high,d=bars[i-1].low-b.low;return d>u&&d>0?d:0});
+    const t=rma(TR(),n),pl=map2(rma(pd,n),t,(a,b)=>b?100*a/b:0),mi=map2(rma(md,n),t,(a,b)=>b?100*a/b:0),dx=map2(pl,mi,(a,b)=>a+b?100*Math.abs(a-b)/(a+b):0);
+    return{l:[L(rma(dx,n),p.c,2),L(pl,p.c2),L(mi,p.c3)],lv:lv(25)}});
+  def('aroon','sub',p=>'Aroon '+p.p,'aroon арун',{p:14,c:O,c2:B},[['p','period','num',1,200],['c','upColor','color'],['c2','downColor','color']],p=>{const n=+p.p,u=[],d=[];bars.forEach((_,i)=>{if(i<n){u.push(null);d.push(null);return}let a=i,z=i;for(let j=i-n;j<=i;j++){if(bars[j].high>=bars[a].high)a=j;if(bars[j].low<=bars[z].low)z=j}u.push(100*(n-(i-a))/n);d.push(100*(n-(i-z))/n)});return{l:[L(u,p.c),L(d,p.c2)]}});
+  def('ao','sub',()=>'Awesome Oscillator','awesome oscillator ао дивовижний',{up:G,dn:Rd},[['up','upColor','color'],['dn','downColor','color']],p=>{const m=HL2(),a=map2(smaV(m,5),smaV(m,34),(x,y)=>x-y);return{h:hist(a,a.map((x,i)=>x==null?null:hexA(i&&a[i-1]!=null&&x<a[i-1]?p.dn:p.up,.75)))}});
+  def('ac','sub',()=>'Accelerator Oscillator','accelerator oscillator ac прискорювач',{up:G,dn:Rd},[['up','upColor','color'],['dn','downColor','color']],p=>{const m=HL2(),a=map2(smaV(m,5),smaV(m,34),(x,y)=>x-y),c=map2(a,smaV(a,5),(x,y)=>x-y);return{h:hist(c,c.map((x,i)=>x==null?null:hexA(i&&c[i-1]!=null&&x<c[i-1]?p.dn:p.up,.75)))}});
+  def('uo','sub',()=>'Ultimate Oscillator','ultimate oscillator ультимативний',{a:7,b:14,c3:28,c:'#f44336'},[['a','fast','num',1,100],['b','period','num',1,100],['c3','slow','num',1,200],['c','color','color']],p=>{const c=C(),bp=bars.map((b,i)=>b.close-Math.min(b.low,i?c[i-1]:b.low)),tr=bars.map((b,i)=>Math.max(b.high,i?c[i-1]:b.high)-Math.min(b.low,i?c[i-1]:b.low)),av=n=>map2(sum(bp,n),sum(tr,n),(x,y)=>y?x/y:0),a=av(+p.a),b=av(+p.b),z=av(+p.c3);return{l:[L(a.map((x,i)=>x==null||b[i]==null||z[i]==null?null:100*(4*x+2*b[i]+z[i])/7),p.c)],lv:lv(70,30)}});
+  def('trix','sub',p=>'TRIX '+p.p,'trix трикс',{p:18,c:R},P1,p=>{const n=+p.p,e=emaV(emaV(emaV(C().map(Math.log),n),n),n);return{l:[L(chg(e).map(x=>x==null?null:x*10000),p.c)],lv:lv(0)}});
+  def('cmf','sub',p=>'Chaikin Money Flow '+p.p,'cmf chaikin money flow чайкін',{p:20,c:'#43a047'},P1,p=>({l:[L(map2(sum(mfv(),+p.p),sum(Vo(),+p.p),(a,b)=>b?a/b:0),p.c)],lv:lv(0)}));
+  def('cho','sub',()=>'Chaikin Oscillator','chaikin oscillator осцилятор чайкіна',{a:3,b:10,c:'#ec407a'},[['a','fast','num',1,100],['b','slow','num',1,200],['c','color','color']],p=>{const ad=cum(mfv());return{l:[L(map2(emaV(ad,+p.a),emaV(ad,+p.b),(x,y)=>x-y),p.c)],lv:lv(0)}});
+  def('adl','sub',()=>'Accumulation/Distribution','accumulation distribution a/d накопичення розподіл',{c:'#999999'},[['c','color','color']],p=>({l:[L(cum(mfv()),p.c)]}));
+  def('bbw','sub',p=>'BB Width '+p.p,'bollinger bandwidth ширина боллінджера',{p:20,m:2,c:B},[['p','period','num',1,500],['m','mult','num',.1,10,.1],['c','color','color']],p=>({l:[L(bb(C(),+p.p,+p.m).map(([u,m,d])=>u==null||!m?null:(u-d)/m),p.c)]}));
+  def('bbp','sub',p=>'BB %B '+p.p,'bollinger %b percent b',{p:20,m:2,c:'#26a69a'},[['p','period','num',1,500],['m','mult','num',.1,10,.1],['c','color','color']],p=>{const c=C();return{l:[L(bb(c,+p.p,+p.m).map(([u,m,d],i)=>u==null||u===d?null:(c[i]-d)/(u-d)),p.c)],lv:lv(1,0)}});
+  def('hv','sub',p=>'Historical Volatility '+p.p,'historical volatility історична волатильність',{p:10,c:B},P1,p=>{const c=C(),lr=c.map((x,i)=>i?Math.log(x/c[i-1]):null),per=TF[S.tf]<=86400?1:7;return{l:[L(sd(lr,+p.p).map(x=>x==null?null:100*x*Math.sqrt(365/per)),p.c)]}});
+  def('chop','sub',p=>'Choppiness '+p.p,'choppiness index chop індекс хаотичності',{p:14,c:'#2962ff'},P1,p=>{const n=+p.p,s=sum(TR(),n),h=hh(H(),n),l=ll(Lo(),n);return{l:[L(s.map((x,i)=>x==null||h[i]===l[i]?null:100*Math.log10(x/(h[i]-l[i]))/Math.log10(n)),p.c)],lv:lv(61.8,38.2)}});
+  def('efi','sub',p=>'Elder Force Index '+p.p,'elder force index сила елдера',{p:13,c:Rd},P1,p=>{const c=C(),v=Vo();return{l:[L(emaV(chg(c).map((x,i)=>x==null?null:x*v[i]),+p.p),p.c)],lv:lv(0)}});
+  def('eom','sub',p=>'Ease of Movement '+p.p,'ease of movement eom легкість руху',{p:14,c:'#43a047'},P1,p=>{const m=HL2(),d=chg(m);return{l:[L(smaV(bars.map((b,i)=>d[i]==null||!b.volume?0:10000*d[i]*(b.high-b.low)/b.volume),+p.p),p.c)],lv:lv(0)}});
+  def('fish','sub',p=>'Fisher Transform '+p.p,'fisher transform фішер',{p:9,c:B,c2:O},[['p','period','num',1,200],['c','color','color'],['c2','color2','color']],p=>{const m=HL2(),h=hh(m,+p.p),l=ll(m,+p.p);let v=0,f=0;const o=m.map((x,i)=>{if(h[i]==null)return null;v=.66*((h[i]===l[i]?.5:(x-l[i])/(h[i]-l[i]))-.5)+.67*v;v=Math.max(-.999,Math.min(.999,v));f=.5*Math.log((1+v)/(1-v))+.5*f;return f});return{l:[L(o,p.c),L(lag(o,1),p.c2)],lv:lv(1.5,0,-1.5)}});
+  def('kst','sub',()=>'Know Sure Thing','kst know sure thing',{c:'#009688',c2:Rd},[['c','color','color'],['c2','color2','color']],p=>{const c=C(),k=[[10,10],[15,10],[20,10],[30,15]].map(([r,s],j)=>smaV(roc(c,r),s).map(x=>x==null?null:x*(j+1))),v=k[0].map((x,i)=>k.some(a=>a[i]==null)?null:k[0][i]+k[1][i]+k[2][i]+k[3][i]);return{l:[L(v,p.c),L(smaV(v,9),p.c2)],lv:lv(0)}});
+  def('dpo','sub',p=>'DPO '+p.p,'dpo detrended price oscillator',{p:21,c:'#43a047'},P1,p=>{const c=C(),m=smaV(c,+p.p),k=Math.floor(+p.p/2)+1,ml=lag(m,k);return{l:[L(c.map((x,i)=>ml[i]==null?null:x-ml[i]),p.c)],lv:lv(0)}});
+  def('ppo','sub',()=>'Price Oscillator (PPO)','ppo percentage price oscillator ціновий осцилятор',{f:12,s:26,g:9,c:B,c2:O},[['f','fast','num',1,200],['s','slow','num',1,400],['g','signal','num',1,100],['c','color','color'],['c2','color2','color']],p=>{const c=C(),a=emaV(c,+p.f),b=emaV(c,+p.s),v=map2(a,b,(x,y)=>y?100*(x-y)/y:0),sg=emaV(v,+p.g),h=map2(v,sg,(x,y)=>x-y);return{l:[L(v,p.c),L(sg,p.c2)],h:hist(h,h.map(sign(G,Rd)))}});
+  def('copp','sub',()=>'Coppock Curve','coppock curve копок',{c:B},[['c','color','color']],p=>{const c=C();return{l:[L(wma(map2(roc(c,14),roc(c,11),(a,b)=>a+b),10),p.c)],lv:lv(0)}});
+  def('crsi','sub',()=>'Connors RSI','connors rsi коннорс',{c:V},[['c','color','color']],p=>{const c=C();let st=0;const sk=c.map((x,i)=>{if(!i)return 0;st=x>c[i-1]?(st>0?st+1:1):x<c[i-1]?(st<0?st-1:-1):0;return st}),r1=roc(c,1),pr=r1.map((x,i)=>{if(i<101||x==null)return null;let k=0;for(let j=i-100;j<i;j++)if(r1[j]<x)k++;return k});const a=rsi(c,3),b=rsi(sk,2);return{l:[L(a.map((x,i)=>x==null||b[i]==null||pr[i]==null?null:(x+b[i]+pr[i])/3),p.c)],lv:lv(70,30)}});
+  def('rvgi','sub',p=>'Relative Vigor Index '+p.p,'rvgi relative vigor index відносна енергія',{p:10,c:'#008000',c2:Rd},[['p','period','num',1,200],['c','color','color'],['c2','color2','color']],p=>{const nu=sum(swma(bars.map(b=>b.close-b.open)),+p.p),de=sum(swma(bars.map(b=>b.high-b.low)),+p.p),r=map2(nu,de,(a,b)=>b?a/b:0);return{l:[L(r,p.c),L(swma(r),p.c2)],lv:lv(0)}});
+  const tsi=(c,r,s)=>{const pc=chg(c),a=emaV(emaV(pc,r),s),b=emaV(emaV(pc.map(x=>x==null?null:Math.abs(x)),r),s);return map2(a,b,(x,y)=>y?x/y:0)};
+  def('tsi','sub',()=>'True Strength Index','tsi true strength index індекс істинної сили',{r:25,s:13,g:13,c:B,c2:Rd},[['r','slow','num',1,200],['s','fast','num',1,200],['g','signal','num',1,100],['c','color','color'],['c2','color2','color']],p=>{const t=tsi(C(),+p.r,+p.s).map(x=>x==null?null:100*x);return{l:[L(t,p.c),L(emaV(t,+p.g),p.c2)],lv:lv(0)}});
+  def('smie','sub',()=>'SMI Ergodic','smi ergodic indicator ергодик',{s:5,r:20,g:5,c:B,c2:O},[['s','fast','num',1,100],['r','slow','num',1,200],['g','signal','num',1,100],['c','color','color'],['c2','color2','color']],p=>{const t=tsi(C(),+p.r,+p.s);return{l:[L(t,p.c),L(emaV(t,+p.g),p.c2)],lv:lv(0)}});
+  def('vtx','sub',p=>'Vortex '+p.p,'vortex indicator вортекс vi',{p:14,c:B,c2:Rd},[['p','period','num',1,200],['c','plusDi','color'],['c2','minusDi','color']],p=>{const n=+p.p,vp=bars.map((b,i)=>i?Math.abs(b.high-bars[i-1].low):0),vm=bars.map((b,i)=>i?Math.abs(b.low-bars[i-1].high):0),t=sum(TR(),n);return{l:[L(map2(sum(vp,n),t,(a,b)=>b?a/b:0),p.c),L(map2(sum(vm,n),t,(a,b)=>b?a/b:0),p.c2)],lv:lv(1)}});
+  def('bop','sub',()=>'Balance of Power','balance of power bop баланс сили',{c:Rd},[['c','color','color']],p=>({l:[L(bars.map(b=>b.high===b.low?0:(b.close-b.open)/(b.high-b.low)),p.c)],lv:lv(0)}));
+  def('kvo','sub',()=>'Klinger Oscillator','klinger volume oscillator клінгер',{c:B,c2:'#43a047'},[['c','color','color'],['c2','color2','color']],p=>{const tp=HLC3(),sv=bars.map((b,i)=>i&&tp[i]<tp[i-1]?-(b.volume||0):(b.volume||0)),k=map2(emaV(sv,34),emaV(sv,55),(a,b)=>a-b);return{l:[L(k,p.c),L(emaV(k,13),p.c2)],lv:lv(0)}});
+  def('vo','sub',()=>'Volume Oscillator','volume oscillator осцилятор обсягу',{a:5,b:10,c:B},[['a','fast','num',1,100],['b','slow','num',1,200],['c','color','color']],p=>{const v=Vo();return{l:[L(map2(emaV(v,+p.a),emaV(v,+p.b),(x,y)=>y?100*(x-y)/y:0),p.c)],lv:lv(0)}});
+  def('pvt','sub',()=>'Price Volume Trend','pvt price volume trend',{c:B},[['c','color','color']],p=>{const c=C(),v=Vo();return{l:[L(cum(c.map((x,i)=>i&&c[i-1]?(x-c[i-1])/c[i-1]*v[i]:0)),p.c)]}});
+  def('mass','sub',p=>'Mass Index '+p.p,'mass index індекс маси',{p:10,c:B},P1,p=>{const r=bars.map(b=>b.high-b.low),e=emaV(r,9),e2=emaV(e,9);return{l:[L(sum(map2(e,e2,(a,b)=>b?a/b:0),+p.p),p.c)],lv:lv(27,26.5)}});
+  def('stdev','sub',p=>'Standard Deviation '+p.p,'standard deviation стандартне відхилення',{p:20,c:B},P1,p=>({l:[L(sd(C(),+p.p),p.c)]}));
+  def('rvi','sub',p=>'Relative Volatility Index '+p.p,'rvi relative volatility index відносна волатильність',{p:10,s:14,c:'#7e57c2'},[['p','period','num',1,200],['s','smoothK','num',1,200],['c','color','color']],p=>{const c=C(),s=sd(c,+p.p),d=chg(c),u=emaV(s.map((x,i)=>x==null||d[i]==null?null:d[i]<=0?0:x),+p.s),l=emaV(s.map((x,i)=>x==null||d[i]==null?null:d[i]>0?0:x),+p.s);return{l:[L(map2(u,l,(a,b)=>a+b?100*a/(a+b):50),p.c)],lv:lv(80,20)}});
+  def('cmo','sub',p=>'Chande Momentum '+p.p,'cmo chande momentum oscillator чанде',{p:9,c:B},P1,p=>{const d=chg(C()),su=sum(d.map(x=>x>0?x:0),+p.p),sdn=sum(d.map(x=>x<0?-x:0),+p.p);return{l:[L(map2(su,sdn,(a,b)=>a+b?100*(a-b)/(a+b):0),p.c)],lv:lv(50,0,-50)}});
+  def('bbpw','sub',p=>'Bull Bear Power '+p.p,'bull bear power elder ray сила биків ведмедів',{p:13,up:G,dn:Rd},[['p','period','num',1,200],['up','upColor','color'],['dn','downColor','color']],p=>{const e=emaV(C(),+p.p),v=bars.map((b,i)=>e[i]==null?null:b.high-e[i]+b.low-e[i]);return{h:hist(v,v.map(sign(p.up,p.dn)))}});
+  def('nvol','sub',()=>'Net Volume','net volume чистий обсяг',{up:G,dn:Rd},[['up','upColor','color'],['dn','downColor','color']],p=>{const c=C(),v=bars.map((b,i)=>i?(c[i]>c[i-1]?b.volume||0:c[i]<c[i-1]?-(b.volume||0):0):0);return{h:hist(v,v.map(sign(p.up,p.dn)))}});
+  return D;
+})();
+for(const k in GEN)IPD[k]={...GEN[k].d};
 let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,sig:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,calc:{acc:5000,rk:1,mode:'pct',cash:50},upC:'#26a69a',dnC:'#ef5350',bord:false,bUpC:'#26a69a',bDnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
   list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
   fxList:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','EUR/GBP','USD/PLN','USD/UAH','EUR/UAH']};
@@ -1030,10 +1164,11 @@ main.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0}});
 main.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.2}});
 const mk=(c,w=1.5)=>main.addLineSeries({color:c,lineWidth:w,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
 const ov={ema20:mk('#f7c948'),ema50:mk('#ab47bc'),sma200:mk('#42a5f5',2),bbU:mk('#78909c',1),bbM:mk('#546e7a',1),bbL:mk('#78909c',1),vwap:mk('#e040fb',1.6)};
-const SUBS=['rsi','macd','stoch','atr'];
+const SUBS=['rsi','macd','stoch','atr'];SUBS.push(...Object.keys(GEN).filter(k=>GEN[k].pane==='sub'));S.ind.sig=false;
 const sA=sub.addLineSeries({color:'#ab47bc',lineWidth:1.5,priceLineVisible:false});
 const sB=sub.addLineSeries({color:'#f7c948',lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});
 const sH=sub.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
+const sC=sub.addLineSeries({color:'#f50057',lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});
 const anchor=sub.addLineSeries({visible:false,priceLineVisible:false,lastValueVisible:false,autoscaleInfoProvider:()=>null});
 
 let syncing=false;
@@ -1049,7 +1184,7 @@ const ser=a=>a.map((v,i)=>v==null?null:{time:bars[i].time,value:v}).filter(Boole
 const volBar=b=>({time:b.time,value:b.volume,color:hexA(b.close>=b.open?S.upC:S.dnC,.4)});
 
 const hexA=(c,a)=>{const n=parseInt(c.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
-let FR=[],SB=[];
+let FR=[],SB=[],GOV={};
 // market structure: Williams fractals -> alternating swing highs/lows (zigzag), small swings (< m×ATR) dropped
 function structure(n,m){
   const raw=fractals(n);if(!raw.length)return raw;
@@ -1103,10 +1238,10 @@ function recalc(){
   anchor.setData(bars.map(b=>({time:b.time,value:b.close})));
   ov.ema20.setData(ser(ema(c,+P('ema20').p||20)));ov.ema50.setData(ser(ema(c,+P('ema50').p||50)));ov.sma200.setData(ser(sma(c,+P('sma200').p||200)));
   const b=bb(c,+P('bb').p||20,+P('bb').m||2);ov.bbU.setData(ser(b.map(x=>x[0])));ov.bbM.setData(ser(b.map(x=>x[1])));ov.bbL.setData(ser(b.map(x=>x[2])));
-  guides.forEach(g=>sA.removePriceLine(g));guides=[];
+  guides.forEach(g=>(guides.ser||sA).removePriceLine(g));guides=[];
   ov.vwap.setData(S.ind.vwap?ser(vwapC()):[]);
   ICH=S.ind.ichi?ichimoku():null;
-  S.sub=SUBS.find(x=>S.ind[x])||'none';sA.applyOptions({lineWidth:1.5});
+  S.sub=SUBS.find(x=>S.ind[x])||'none';sA.applyOptions({lineWidth:1.5});sB.applyOptions({lineWidth:1.5});sC.setData([]);
   if(S.sub==='rsi'){
     const r=P('rsi');sA.applyOptions({color:r.c});
     sA.setData(ser(rsi(c,+r.p||14)));sB.setData([]);sH.setData([]);
@@ -1127,10 +1262,18 @@ function recalc(){
     const tr=bars.map((b,i)=>i?Math.max(b.high-b.low,Math.abs(b.high-bars[i-1].close),Math.abs(b.low-bars[i-1].close)):b.high-b.low);
     const v=tr.map((x,i)=>{if(i<n-1)return null;if(a==null){let s=0;for(let j=0;j<n;j++)s+=tr[j];a=s/n;return a}a=(a*(n-1)+x)/n;return a});
     sA.applyOptions({color:q.c,priceFormat:{type:'price',precision:prec,minMove:1/10**prec}});sA.setData(ser(v));sB.setData([]);sH.setData([]);
+  }else if(GEN[S.sub]){
+    const r=GEN[S.sub].calc(P(S.sub))||{},ls=r.l||[];
+    [sA,sB,sC].forEach((se,j)=>{const q=ls[j];if(q){se.applyOptions({color:q.c,lineWidth:q.w||1.5});se.setData(ser(q.v))}else se.setData([])});
+    sH.setData(r.h?r.h.v.map((x,i)=>x==null?null:{time:bars[i].time,value:x,color:r.h.col[i]}).filter(Boolean):[]);
+    let mx=0;for(const v of [...(ls[0]?ls[0].v:[]),...(r.h?r.h.v:[])])if(v!=null&&Math.abs(v)>mx)mx=Math.abs(v);
+    const pr=mx>=1e4?0:mx>=100?1:mx>=10?2:mx>=1?3:mx>=.01?4:6,pf={type:'price',precision:pr,minMove:1/10**pr};[sA,sB,sC,sH].forEach(x=>x.applyOptions({priceFormat:pf}));
+    const gs=ls[0]?sA:sH;guides=(r.lv||[]).map(p=>gs.createPriceLine({price:p,color:'#6b7385',lineWidth:1,lineStyle:2,axisLabelVisible:false}));guides.ser=gs;
   }else{sA.setData([]);sB.setData([]);sH.setData([])}
-  if(S.sub!=='atr')sA.applyOptions({priceFormat:{type:'price',precision:2,minMove:.01}});
+  if(S.sub!=='atr'&&!GEN[S.sub])[sA,sB,sH].forEach(x=>x.applyOptions({priceFormat:{type:'price',precision:2,minMove:.01}}));
   {const q=P('fract'),n=Math.max(1,Math.min(10,+q.n||2));FR=S.ind.fract?(q.st!==false?structure(n,+q.m||0):fractals(n)):[]}
   SB=S.ind.sess?sessions():[];
+  GOV={};for(const k in GEN)if(GEN[k].pane==='main'&&S.ind[k])try{GOV[k]=GEN[k].calc(P(k))||{}}catch(e){console.warn(k,e)}
 }
 
 const mctx=document.createElement('canvas').getContext('2d');
@@ -1446,14 +1589,36 @@ function drawOne(d,on){
   if(on)P.forEach(q=>{ctx.beginPath();ctx.arc(q.x,q.y,4.5,0,7);ctx.fillStyle=TH.bg;ctx.fill();ctx.strokeStyle=spec.legacy?'#8790a3':c;ctx.lineWidth=2;ctx.stroke()});
 }
 const draftIs=d=>d===draft;
+function drawGen(lo,hi,s){
+  const X1=i=>ts.logicalToCoordinate(i),n=bars.length,a=Math.max(0,Math.floor(lo)),b=Math.min(n-1,Math.ceil(hi));
+  ctx.save();
+  for(const k in GOV){const r=GOV[k];
+    if(r.f&&r.l){const u=r.l[r.f[0]],d=r.l[r.f[1]];ctx.fillStyle=hexA(u.c,.07);let pts=[];
+      const flush=()=>{if(pts.length>1){ctx.beginPath();pts.forEach(([x,y1],j)=>j?ctx.lineTo(x,y1):ctx.moveTo(x,y1));for(let j=pts.length-1;j>=0;j--)ctx.lineTo(pts[j][0],pts[j][2]);ctx.closePath();ctx.fill()}pts=[]};
+      for(let i=Math.max(0,a-1);i<=b;i++){const p1=u.v[i],p2=d.v[i],x=X1(i);if(p1==null||p2==null||x==null){flush();continue}const y1=Y(p1),y2=Y(p2);if(y1==null||y2==null){flush();continue}pts.push([x,y1,y2])}flush()}
+    (r.l||[]).forEach(q=>{const sh=q.sh||0;ctx.lineWidth=q.w||1.5;ctx.setLineDash([]);let pen=false,pc=null;
+      for(let i=Math.max(0,a-sh-1);i<=Math.min(n-1,b-sh+1);i++){const v=q.v[i];if(v==null){if(pen){ctx.stroke();pen=false}continue}
+        const x=X1(i+sh),y=Y(v);if(x==null||y==null){if(pen){ctx.stroke();pen=false}continue}const col=q.cs?q.cs[i]:q.c;
+        if(!pen||col!==pc){if(pen)ctx.stroke();ctx.beginPath();ctx.strokeStyle=col;ctx.moveTo(x,y);pen=true;pc=col}else ctx.lineTo(x,y)}
+      if(pen)ctx.stroke()});
+    if(r.dots){ctx.fillStyle=r.c;const rad=Math.max(1.3,Math.min(2.6,s*.2));for(let i=a;i<=b;i++){const v=r.dots[i];if(v==null)continue;const x=X1(i),y=Y(v);if(x==null||y==null)continue;ctx.beginPath();ctx.arc(x,y,rad,0,7);ctx.fill()}}
+    if(r.segs){ctx.lineWidth=1;ctx.setLineDash([]);ctx.font='10px system-ui,-apple-system,sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';
+      for(const g of r.segs){if(g.i1<a||g.i0>b)continue;const x0=X1(g.i0),x1=X1(g.i1),y=Y(g.p);if(x0==null||x1==null||y==null)continue;ctx.strokeStyle=g.c;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();if(g.t){ctx.fillStyle=g.c;ctx.fillText(g.t,x1-2,y-1)}}}
+    if(r.tl){for(const g of r.tl){if(g.i1<a-1||g.i0>b+1)continue;const x0=X1(g.i0),x1=X1(g.i1),y0=Y(g.p0),y1=Y(g.p1);if([x0,x1,y0,y1].some(v=>v==null))continue;
+        ctx.strokeStyle=g.c;ctx.lineWidth=g.t?1.2:1.5;ctx.setLineDash(g.dash?[5,4]:[]);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+        if(g.t){ctx.fillStyle=g.c;ctx.textAlign='center';ctx.textBaseline=g.up?'bottom':'top';ctx.font='600 10px system-ui,-apple-system,sans-serif';ctx.fillText(g.t,(x0+x1)/2,g.up?y0-2:y0+2)}}ctx.setLineDash([])}
+    if(r.lab){ctx.font='bold 9.5px system-ui,-apple-system,sans-serif';ctx.textAlign='center';for(const q of r.lab){if(!q.t||q.i<a||q.i>b)continue;const x=X1(q.i),y=Y(q.p);if(x==null||y==null)continue;ctx.fillStyle=q.up?r.lc[1]:r.lc[0];ctx.textBaseline=q.up?'bottom':'top';ctx.fillText(q.t,x,q.up?y-4:y+4)}}
+  }
+  ctx.restore();
+}
 function drawInd(){
-  if(!SB.length&&!FR.length&&!ICH&&!S.ind.vp&&!(S.ind.sig&&SIG.length))return;
+  if(!SB.length&&!FR.length&&!ICH&&!S.ind.vp&&!Object.keys(GOV).length)return;
   const s=Math.abs((ts.logicalToCoordinate(1)??1)-(ts.logicalToCoordinate(0)??0))||6,vr=ts.getVisibleLogicalRange(),lo=vr.from-2,hi=vr.to+2;
   ctx.font='600 10.5px "IBM Plex Sans",sans-serif';ctx.textBaseline='bottom';ctx.textAlign='left';
   for(const b of SB){if(b.i1<lo||b.i0>hi)continue;const x0=ts.logicalToCoordinate(b.i0)-s/2,x1=ts.logicalToCoordinate(b.i1)+s/2,y0=Y(b.hi),y1=Y(b.lo);if(y0==null||y1==null)continue;
     ctx.fillStyle=hexA(b.col,.1);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeStyle=hexA(b.col,.55);ctx.lineWidth=1;ctx.setLineDash([]);ctx.strokeRect(x0+.5,y0+.5,x1-x0-1,y1-y0-1);
     if(x1-x0>40){ctx.fillStyle=b.col;ctx.fillText(tx(b.lab).split(' (')[0],x0+3,y0-2)}}
-  if(ICH)drawIchi(lo,hi);if(S.ind.vp)drawVP(lo,hi);if(S.ind.sig&&SIG.length)drawSig(lo,hi);
+  if(ICH)drawIchi(lo,hi);if(S.ind.vp)drawVP(lo,hi);drawGen(lo,hi,s);
   const f=P('fract'),sz=Math.max(3,Math.min(6,s*.35));
   for(const q of FR){if(q.i<lo||q.i>hi)continue;const x=ts.logicalToCoordinate(q.i),y=Y(q.p);if(x==null||y==null)continue;ctx.fillStyle=q.up?f.up:f.dn;ctx.beginPath();
     if(q.up){const yy=y-6;ctx.moveTo(x,yy-sz*1.6);ctx.lineTo(x-sz,yy);ctx.lineTo(x+sz,yy)}else{const yy=y+6;ctx.moveTo(x,yy+sz*1.6);ctx.lineTo(x-sz,yy);ctx.lineTo(x+sz,yy)}ctx.fill();
@@ -2268,6 +2433,17 @@ const IND={
   sig:{n:()=>tx('signals'),k:'signals сигнали сигналы bot бот buy sell',ps:[['n','sigCount','num',1,100],['cb','buyColor','color'],['cs','sellColor','color']],hint:'sigHint'},
   sess:{n:()=>tx('sessions'),k:'sessions asia london new york tokyo сесії сессии',ps:[['asia','asia','bool'],['as','start','time'],['ae','end','time'],['ac','color','color'],['lon','london','bool'],['ls','start','time'],['le','end','time'],['lc','color','color'],['ny','newyork','bool'],['ns','start','time'],['ne','end','time'],['nc','color','color']],hint:'sessIntraday'}
 };
+for(const k in GEN){const g=GEN[k];IND[k]={n:g.name,k:g.kw+' tradingview',ps:g.ps}}
+delete IND.sig;
+Object.assign(L,{
+  offsetK:['Зсув (0–1)','Offset (0–1)','Смещение (0–1)'],sigma:['Сигма','Sigma','Сигма'],atrLen:['Період ATR','ATR length','Период ATR'],
+  pct:['Відсоток','Percent','Процент'],step:['Крок','Step','Шаг'],stepInc:['Приріст кроку','Increment','Прирост шага'],maxStep:['Макс. крок','Max step','Макс. шаг'],
+  jaw:['Щелепа','Jaw','Челюсть'],teeth:['Зуби','Teeth','Зубы'],lips:['Губи','Lips','Губы'],wickBreak:['Злам тінню (інакше закриттям)','Break by wick (else by close)','Пробой тенью (иначе закрытием)'],
+  smoothK:['Згладжування K','Smooth K','Сглаживание K'],smoothD:['Згладжування D','Smooth D','Сглаживание D'],adxC:['Колір ADX','ADX color','Цвет ADX'],
+  plusDi:['Колір +DI','+DI color','Цвет +DI'],minusDi:['Колір −DI','−DI color','Цвет −DI'],
+  smcName:['Структура ринку SMC (BOS / CHoCH)','Market Structure SMC (BOS / CHoCH)','Структура рынка SMC (BOS / CHoCH)']
+});
+
 let openCfg=null;
 const indCol=id=>{const q=P(id);return q.c||q.up||q.ac||'#26a69a'};
 function indRow(id){
