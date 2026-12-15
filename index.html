@@ -899,14 +899,28 @@ support:['Підтримка','Support','Поддержка','Wsparcie','Support
 supportText:['Знайшли помилку або маєте ідею? Напишіть нам:','Found a bug or have an idea? Write to us:','Нашли ошибку или есть идея? Напишите нам:','Znalazłeś błąd lub masz pomysł? Napisz do nas:','Fehler gefunden oder eine Idee? Schreib uns:','¿Encontraste un error o tienes una idea? Escríbenos:','Un bug ou une idée ? Écrivez-nous :','Encontrou um erro ou tem uma ideia? Escreva-nos:','Hata mı buldunuz ya da fikriniz mi var? Bize yazın:','发现错误或有建议？请联系我们：'],
 supportSoon:['Контакти підтримки з’являться найближчим часом.','Support contacts are coming soon.','Контакты поддержки появятся в ближайшее время.','Kontakty wsparcia pojawią się wkrótce.','Support-Kontakte folgen in Kürze.','Los contactos de soporte llegarán pronto.','Les contacts d’assistance arrivent bientôt.','Os contactos de suporte chegam em breve.','Destek iletişim bilgileri yakında eklenecek.','支持联系方式即将上线。'],
 close:['Закрити','Close','Закрыть','Zamknij','Schließen','Cerrar','Fermer','Fechar','Kapat','关闭'],
-tfu:[['хв','г','д','т'],['m','h','D','W'],['м','ч','д','н'],['m','h','D','T'],['m','h','T','W'],['m','h','D','S'],['m','h','J','S'],['m','h','D','S'],['dk','s','G','H'],['分','时','日','周']]
+tfu:[['хв','г','д','т','міс'],['m','h','D','W','M'],['м','ч','д','н','мес'],['m','h','D','T','M'],['m','h','T','W','M'],['m','h','D','S','M'],['m','h','J','S','M'],['m','h','D','S','M'],['dk','s','G','H','A'],['分','时','日','周','月']]
 };
 
 let LI=0;
 const tx=(k,v={})=>{const a=L[k];const s=a?(a[LI]??a[1]):k;return typeof s==='string'?s.replace(/\{(\w+)\}/g,(_,n)=>v[n]??''):s};
 const SUPPORT={telegram:'',email:''};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TF={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400,'1w':604800};
+const TF={'1m':60,'3m':180,'5m':300,'15m':900,'1h':3600,'2h':7200,'4h':14400,'1d':86400,'1w':604800,'1M':2629800,'6M':15778800,'12M':31557600};
+// timeframes a data source lacks are built from a smaller one: [base tf, how many base bars per bar]
+const AGG={bn:{'6M':['1M',6],'12M':['1M',12]},td:{'3m':['1m',3],'6M':['1M',6],'12M':['1M',12]},ix:{'3m':['1m',3],'2h':['1h',2],'1M':['1d',23],'6M':['1w',27],'12M':['1w',53]}};
+function bucketOf(t,tf){
+  if(tf==='1M'||tf==='6M'||tf==='12M'){const d=new Date(t*1000),k=tf==='1M'?1:tf==='6M'?6:12;return Date.UTC(d.getUTCFullYear(),Math.floor(d.getUTCMonth()/k)*k,1)/1000}
+  if(tf==='1w'){const d=Math.floor(t/86400);return(d-((d+3)%7))*86400}   // Monday
+  return Math.floor(t/TF[tf])*TF[tf];
+}
+function aggregate(b,tf){
+  const o=[];for(const x of b){const t=bucketOf(x.time,tf),l=o[o.length-1];
+    if(l&&l.time===t){l.high=Math.max(l.high,x.high);l.low=Math.min(l.low,x.low);l.close=x.close;l.volume=(l.volume||0)+(x.volume||0)}
+    else o.push({time:t,open:x.open,high:x.high,low:x.low,close:x.close,volume:x.volume||0})}
+  return o;
+}
+async function viaAgg(src,tf,n,get,max){const a=AGG[src][tf];if(!a)return get(tf,n);const raw=await get(a[0],Math.min(max,(n+1)*a[1]));return aggregate(raw,tf).slice(-n)}
 const BASE={'XAU/USD':2650,'XAG/USD':31,'XPT/USD':950,'XPD/USD':1000,'XAU/EUR':2520,BTCUSDT:97000,ETHUSDT:3600,SOLUSDT:210,BNBUSDT:690,XRPUSDT:2.3,DOGEUSDT:.38,ADAUSDT:1,EURUSDT:1.05,
   'EUR/USD':1.05,'GBP/USD':1.27,'USD/JPY':150,'USD/CHF':.88,'AUD/USD':.65,'USD/CAD':1.4,'EUR/GBP':.83,'USD/PLN':4,'USD/UAH':41.5,'EUR/UAH':43.6};
 const ECB=new Set('AUD BGN BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR'.split(' '));
@@ -921,7 +935,7 @@ const COMM=['XAU/USD','XAG/USD','XPT/USD','XPD/USD','XAU/EUR'];
 const FXC='EUR USD GBP JPY CHF AUD CAD NZD PLN UAH CZK HUF SEK NOK DKK TRY CNY HKD SGD INR KRW MXN BRL ZAR ILS THB IDR RON BGN ISK PHP MYR'.split(' ');
 const FX_ALL=[];FXC.forEach(a=>FXC.forEach(b=>{if(a!==b)FX_ALL.push(a+'/'+b)}));
 let CRYPTO='BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT ADAUSDT TRXUSDT TONUSDT AVAXUSDT LINKUSDT DOTUSDT LTCUSDT SHIBUSDT PEPEUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT UNIUSDT ATOMUSDT ETCUSDT XLMUSDT FILUSDT ETHBTC BTCEUR ETHEUR'.split(' ');
-const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day','1w':'1week'};
+const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','2h':'2h','4h':'4h','1d':'1day','1w':'1week','1M':'1month'};
 const IPD={ema20:{p:20,c:'#f7c948'},ema50:{p:50,c:'#ab47bc'},sma200:{p:200,c:'#42a5f5'},bb:{p:20,m:2,c:'#78909c'},vol:{},rsi:{p:14,hi:70,lo:30,c:'#ab47bc'},macd:{f:12,s:26,g:9,c:'#2962ff',c2:'#f7c948'},fract:{n:3,up:'#26a69a',dn:'#ef5350',st:true,m:2,lb:true,v:2},stoch:{k:14,sm:3,d:3,hi:80,lo:20,c:'#2962ff',c2:'#ff9800'},atr:{p:14,c:'#ef5350'},vwap:{c:'#e040fb'},ichi:{t:9,k:26,b:52,sh:26,tc:'#2962ff',kc:'#b71c1c',ch:true,cu:'#26a69a',cd:'#ef5350'},vp:{rows:24,w:28,c:'#5c7ca3',c2:'#f7c948'},sig:{n:20,cb:'#26a69a',cs:'#ef5350'},sess:{asia:true,as:'00:00',ae:'09:00',ac:'#f7c948',lon:true,ls:'07:00',le:'16:00',lc:'#2962ff',ny:true,ns:'12:00',ne:'21:00',nc:'#ef5350'}};
 let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,sig:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,upC:'#26a69a',dnC:'#ef5350',bord:false,bUpC:'#26a69a',bDnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
   list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
@@ -1766,6 +1780,7 @@ async function ecbDaily(a,b){
   return pts.map((x,i)=>{const o=i?pts[i-1].v:x.v;return{time:x.time,open:o,close:x.v,high:Math.max(o,x.v),low:Math.min(o,x.v),volume:0}});
 }
 async function ixSeries(sym,tf,n){
+  if(AGG.ix[tf])return viaAgg('ix',tf,n,(t,m)=>ixSeries(sym,t,m),1000);
   if(!API)throw new UserErr(tx('ixNeedSrv'));
   const j=await getJSON(`${API}/api/ix/bars?sym=${encodeURIComponent(sym)}&tf=${tf}&n=${n}`);
   if(!j.bars||!j.bars.length)throw new UserErr(tx('noData',{s:lbl(sym)}));
@@ -1773,6 +1788,7 @@ async function ixSeries(sym,tf,n){
 }
 async function tdSeries(sym,tf,n){
   if(isIx(sym))return ixSeries(sym,tf,Math.max(n,2));
+  if(AGG.td[tf])return viaAgg('td',tf,n,(t,m)=>tdSeries(sym,t,m),5000);
   const j=await getJSON(tdURL('time_series',{symbol:isSt(sym)?sym.slice(2):sym,interval:TDI[tf],outputsize:n,timezone:'UTC'}));
   if(j.status!=='ok')throw new UserErr('Twelve Data: '+(j.message||tx('tdErr')));
   return j.values.slice().reverse().map(v=>({time:Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close,volume:+(v.volume||0)}));
@@ -1787,14 +1803,22 @@ async function fetchBars(){
     if(S.tf!=='1d'&&S.tf!=='1w'){toast(tx('dailyOnly'));S.tf='1d'}
     const d=await ecbDaily(a,b);return S.tf==='1w'?weekly(d):d;
   }
-  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(S.sym)}&interval=${S.tf}&limit=600`);
-  if(r.status===400)throw new UserErr(tx('notFound',{s:S.sym}));
+  return bnSeries(S.sym,S.tf,600);
+}
+async function bnKl(sym,tf,n){
+  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=${Math.min(1000,n)}`);
+  if(r.status===400)throw new UserErr(tx('notFound',{s:sym}));
   if(!r.ok)throw new Error(r.status);
   return (await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]}));
 }
+const bnSeries=(sym,tf,n)=>viaAgg('bn',tf,n,(t,m)=>bnKl(sym,t,m),1000);
+// Binance streams lack 6M/12M: follow the monthly candle and fold it into the current bucket
+const bnStream=tf=>AGG.bn[tf]?AGG.bn[tf][0]:tf;
+function foldK(a,tf,m){const b={time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v};if(!AGG.bn[tf])return b;
+  const t=bucketOf(b.time,tf),l=a[a.length-1];if(!l||l.time!==t)return{...b,time:t};return{...l,high:Math.max(l.high,b.high),low:Math.min(l.low,b.low),close:b.close}}
 
 // --- live ticks from the FreeChart server (Capital.com stream, ~1/s) for indices, forex, metals and stocks
-const TFSEC={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400,'1w':604800};
+const TFSEC=TF;
 const LV={es:null,subs:new Map(),url:'',t:0,ok:new Set()};
 function liveOn(sym,fn){
   if(!API||!LIVE)return()=>{};
@@ -1836,8 +1860,8 @@ function startFeed(){
     return;
   }
   try{
-    ws=new WebSocket(`wss://stream.binance.com:9443/ws/${S.sym.toLowerCase()}@kline_${S.tf}`);
-    ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m&&key===k)tick({time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
+    ws=new WebSocket(`wss://stream.binance.com:9443/ws/${S.sym.toLowerCase()}@kline_${bnStream(S.tf)}`);
+    ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m&&key===k)tick(foldK(bars,S.tf,m))};
     ws.onclose=()=>{if(key===k)setTimeout(()=>{if(key===k)startFeed()},3000)};
   }catch(e){}
 }
@@ -1938,7 +1962,7 @@ $('#key').value=S.tdKey||'';
 
 // --- controls
 const TFK=Object.keys(TF);
-const tfName=k=>{const u=tx('tfu'),n=parseInt(k),c=k.slice(-1);return n+u['mhdw'.indexOf(c)]};
+const tfName=k=>{const u=tx('tfu'),n=parseInt(k),c=k.slice(-1);return n+u['mhdwM'.indexOf(c)]};
 let tfT=0,tfPend=null;
 function updTf(){$('#tfl').textContent=tfName(tfPend||S.tf);$('#tfm').innerHTML=TFK.map(k=>`<button data-tf="${k}" class="${k===(tfPend||S.tf)?'on':''}">${tfName(k)}</button>`).join('')}
 let tfoT=0;function showTfo(k){const o=$('#tfo');o.textContent=tfName(k);o.classList.add('show');clearTimeout(tfoT);tfoT=setTimeout(()=>o.classList.remove('show'),700)}
@@ -2137,9 +2161,7 @@ async function mpFetch(sym,tf){
     const[a,b]=sym.split('/');if(!ECB.has(a)||!ECB.has(b))throw new UserErr(tx('needKey',{s:sym}));
     if(tf!=='1d'&&tf!=='1w')tf='1d';const d=await ecbDaily(a,b);return{b:tf==='1w'?weekly(d):d,tf};
   }
-  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=300`);
-  if(r.status===400)throw new UserErr(tx('notFound',{s:sym}));if(!r.ok)throw new Error(r.status);
-  return{b:(await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]})),tf};
+  return{b:await bnSeries(sym,tf,300),tf};
 }
 function mkPane(i){
   const el=document.createElement('div');el.className='mp';el.dataset.i=i;
@@ -2180,8 +2202,8 @@ function paneFeed(p,k){
   if(!LIVE){p.t=setInterval(()=>{const l=p.bars[p.bars.length-1];if(!l)return;const v=l.close*(1+(Math.random()-.5)*.0015);paneTick(p,k,{...l,close:v,high:Math.max(l.high,v),low:Math.min(l.low,v)})},1500);return}
   if(isTD(c.sym)){if(isIx(c.sym)||tdOn())p.t=setInterval(async()=>{try{const d=await tdSeries(c.sym,c.tf,2);d.forEach(b=>paneTick(p,k,b))}catch(e){}},isIx(c.sym)?30000:120000);
     p.lo=liveOn(c.sym,(pr,t)=>{const b=mergeTick(p.bars,c.tf,pr,t);if(b)paneTick(p,k,b)});return}
-  try{p.ws=new WebSocket(`wss://stream.binance.com:9443/ws/${c.sym.toLowerCase()}@kline_${c.tf}`);
-    p.ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m)paneTick(p,k,{time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v})};
+  try{p.ws=new WebSocket(`wss://stream.binance.com:9443/ws/${c.sym.toLowerCase()}@kline_${bnStream(c.tf)}`);
+    p.ws.onmessage=e=>{const m=JSON.parse(e.data).k;if(m)paneTick(p,k,foldK(p.bars,c.tf,m))};
     p.ws.onclose=()=>{if(p.key===k)setTimeout(()=>{if(p.key===k&&!p.el.hidden)paneFeed(p,k)},3000)}}catch(e){}
 }
 async function loadPane(i){
