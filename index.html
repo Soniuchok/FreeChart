@@ -316,7 +316,9 @@ body.fs .top{display:none!important}
 }
 .ccol{display:flex;gap:10px}.ccol label{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
 .ccol input,.ip input[type=color]{width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer}
-.cpre{display:flex;gap:8px;margin-top:8px}.cpre button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}.cpre i{width:12px;height:16px;border-radius:2px;display:block}
+.cpre{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.cpre button{min-width:40px}
+.bchk{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font-size:14px;cursor:pointer}.bchk input{width:20px;height:20px;accent-color:var(--acc)}
+#bcol.off{opacity:.45}#set.flash .ccol,#set.flash .cpre{animation:fcFlash 1.2s}@keyframes fcFlash{0%,60%{box-shadow:0 0 0 2px var(--acc);border-radius:8px}100%{box-shadow:none}}.cpre button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}.cpre i{width:12px;height:16px;border-radius:2px;display:block}
 .sel{width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:15px}
 .info{position:absolute;top:6px;left:8px;right:72px;z-index:4;pointer-events:none;padding:0!important;gap:0 10px!important;align-items:center;flex-wrap:wrap}
 .info .sym{font-size:15px;font-weight:600}.info .px{font-size:18px}.info .chg{font-size:13px}
@@ -361,6 +363,8 @@ body.fs .top{display:none!important}
   <h4 data-i18n="candleColors">Кольори свічок</h4>
   <div class="ccol"><label><input type="color" id="upC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="dnC"><span data-i18n="downCol">Падіння</span></label></div>
   <div class="cpre" id="cpre"></div>
+  <label class="bchk"><input type="checkbox" id="bordOn"><span data-i18n="candleBorder">Контур свічок</span></label>
+  <div class="ccol" id="bcol"><label><input type="color" id="bUpC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="bDnC"><span data-i18n="downCol">Падіння</span></label></div>
   <h4 data-i18n="timezone">Часовий пояс</h4>
   <select id="tzs" class="sel"></select>
   <h4 data-i18n="fxTitle" id="fxh">Форекс у реальному часі</h4>
@@ -473,10 +477,12 @@ function createChart(el,o={}){
       if(!visible(se)||!se.data.length)continue;const id=se.o.priceScaleId||'right',d=se.data,ix=se.idx;
       if(se.type==='candle'){
         const bw=Math.max(1,Math.min(s*.7,s-1));
-        for(let k=0;k<d.length;k++){const i=ix[k];if(i<i0||i>i1)continue;const b=d[k],x=l2x(i),up=b.close>=b.open,c=up?se.o.upColor:se.o.downColor;
-          g.fillStyle=c;const yh=yOf(b.high,id),yl=yOf(b.low,id),yo=yOf(b.open,id),yc=yOf(b.close,id);
-          g.fillRect(Math.round(x)-(s>4?.5:.5),yh,1,Math.max(1,yl-yh));
-          const top=Math.min(yo,yc),hgt=Math.max(1,Math.abs(yc-yo));g.fillRect(x-bw/2,top,bw,hgt)}
+        for(let k=0;k<d.length;k++){const i=ix[k];if(i<i0||i>i1)continue;const b=d[k],x=l2x(i),up=b.close>=b.open,c=up?se.o.upColor:se.o.downColor,bv=se.o.borderVisible,bc=up?(se.o.borderUpColor||c):(se.o.borderDownColor||c);
+          const yh=yOf(b.high,id),yl=yOf(b.low,id),yo=yOf(b.open,id),yc=yOf(b.close,id);
+          g.fillStyle=bv?bc:(up?(se.o.wickUpColor||c):(se.o.wickDownColor||c));g.fillRect(Math.round(x)-.5,yh,1,Math.max(1,yl-yh));
+          const top=Math.min(yo,yc),hgt=Math.max(1,Math.abs(yc-yo));
+          if(bv&&bw>=3){const L=Math.round(x-bw/2)+.5,W=Math.max(1,Math.round(bw)-1),T=Math.round(top)+.5,Hh=Math.max(1,Math.round(hgt)-1);g.fillStyle=c;g.fillRect(L,T,W,Hh);g.strokeStyle=bc;g.lineWidth=1;g.strokeRect(L,T,W,Hh)}
+          else{g.fillStyle=bv?bc:c;g.fillRect(x-bw/2,top,bw,hgt)}}
       }else if(se.type==='line'){
         g.strokeStyle=se.o.color||'#2962ff';g.lineWidth=se.o.lineWidth||2;g.lineJoin='round';g.beginPath();let st=false;
         for(let k=0;k<d.length;k++){const i=ix[k];if(i<i0-1||i>i1+1||d[k].value==null)continue;const x=l2x(i),y=yOf(d[k].value,id);if(!st){g.moveTo(x,y);st=true}else g.lineTo(x,y)}
@@ -695,6 +701,8 @@ magStrong:['Магніт: сильний — завжди прилипає до 
 theme:['Тема','Theme','Тема','Motyw','Design','Tema','Thème','Tema','Tema','主题'],
 dark:['Темна','Dark','Тёмная','Ciemny','Dunkel','Oscuro','Sombre','Escuro','Koyu','深色'],
 light:['Світла','Light','Светлая','Jasny','Hell','Claro','Clair','Claro','Açık','浅色'],
+candleBorder:['Контур свічок','Candle outline','Контур свечей','Obramowanie świec','Kerzenrahmen','Contorno de velas','Contour des bougies','Contorno das velas','Mum kenarlığı','K线边框'],
+dblCandle:['Двічі торкнись свічки — відкриються її налаштування','Double-tap a candle to open its settings','Дважды коснись свечи — откроются её настройки','Stuknij dwa razy świecę, aby otworzyć ustawienia','Doppeltippe eine Kerze für ihre Einstellungen','Toca dos veces una vela para abrir sus ajustes','Touchez deux fois une bougie pour ses réglages','Toque duas vezes numa vela para abrir as definições','Ayarlar için muma iki kez dokun','双击K线打开设置'],
 candleColors:['Кольори свічок','Candle colors','Цвета свечей','Kolory świec','Kerzenfarben','Colores de velas','Couleurs des bougies','Cores das velas','Mum renkleri','K线颜色'],
 upCol:['Зростання','Up','Рост','Wzrost','Steigend','Alcista','Hausse','Alta','Yükseliş','上涨'],
 downCol:['Падіння','Down','Падение','Spadek','Fallend','Bajista','Baisse','Baixa','Düşüş','下跌'],
@@ -907,7 +915,7 @@ const FX_ALL=[];FXC.forEach(a=>FXC.forEach(b=>{if(a!==b)FX_ALL.push(a+'/'+b)}));
 let CRYPTO='BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT ADAUSDT TRXUSDT TONUSDT AVAXUSDT LINKUSDT DOTUSDT LTCUSDT SHIBUSDT PEPEUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT UNIUSDT ATOMUSDT ETCUSDT XLMUSDT FILUSDT ETHBTC BTCEUR ETHEUR'.split(' ');
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day','1w':'1week'};
 const IPD={ema20:{p:20,c:'#f7c948'},ema50:{p:50,c:'#ab47bc'},sma200:{p:200,c:'#42a5f5'},bb:{p:20,m:2,c:'#78909c'},vol:{},rsi:{p:14,hi:70,lo:30,c:'#ab47bc'},macd:{f:12,s:26,g:9,c:'#2962ff',c2:'#f7c948'},fract:{n:2,up:'#26a69a',dn:'#ef5350'},stoch:{k:14,sm:3,d:3,hi:80,lo:20,c:'#2962ff',c2:'#ff9800'},atr:{p:14,c:'#ef5350'},vwap:{c:'#e040fb'},ichi:{t:9,k:26,b:52,sh:26,tc:'#2962ff',kc:'#b71c1c',ch:true,cu:'#26a69a',cd:'#ef5350'},vp:{rows:24,w:28,c:'#5c7ca3',c2:'#f7c948'},sig:{n:20,cb:'#26a69a',cs:'#ef5350'},sess:{asia:true,as:'00:00',ae:'09:00',ac:'#f7c948',lon:true,ls:'07:00',le:'16:00',lc:'#2962ff',ny:true,ns:'12:00',ne:'21:00',nc:'#ef5350'}};
-let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,sig:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,upC:'#26a69a',dnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
+let S={sym:'BTCUSDT',tf:'1h',type:'candle',ind:{ema20:true,ema50:true,sma200:false,bb:false,vol:true,rsi:true,macd:false,fract:false,sess:false,sig:false,stoch:false,atr:false,vwap:false,ichi:false,vp:false},sub:'rsi',ip:{},ifav:['ema20','rsi','fract','sess'],magnet:0,upC:'#26a69a',dnC:'#ef5350',bord:false,bUpC:'#26a69a',bDnC:'#ef5350',theme:'dark',tz:'',tab:'crypto',tdKey:'',
   list:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'],
   fxList:['EUR/USD','GBP/USD','USD/JPY','USD/CHF','AUD/USD','USD/CAD','EUR/GBP','USD/PLN','USD/UAH','EUR/UAH']};
 try{const s=JSON.parse(localStorage.getItem('freechart')||'{}');S={...S,...s,ind:{...S.ind,...(s.ind||{})}}}catch(e){}
@@ -1041,7 +1049,7 @@ function fitAxis(){
 }
 function applyView(){
   const cd=S.type==='candle';
-  candle.applyOptions({visible:cd,upColor:S.upC,downColor:S.dnC});lineS.applyOptions({visible:!cd});
+  candle.applyOptions({visible:cd,...candleOpts()});lineS.applyOptions({visible:!cd});
   ov.ema20.applyOptions({visible:!!S.ind.ema20,color:P('ema20').c});ov.ema50.applyOptions({visible:!!S.ind.ema50,color:P('ema50').c});ov.sma200.applyOptions({visible:!!S.ind.sma200,color:P('sma200').c});
   ['bbU','bbM','bbL'].forEach(k=>ov[k].applyOptions({visible:!!S.ind.bb,color:P('bb').c}));
   vol.applyOptions({visible:!!S.ind.vol});if(bars.length&&!isFx(S.sym))vol.setData(bars.map(volBar));
@@ -1653,7 +1661,24 @@ function grab(e){
 mw.addEventListener('pointerdown',grab,true);
 mw.addEventListener('touchstart',grab,{capture:true,passive:false});
 mw.addEventListener('mousedown',e=>{if(tool==='cursor'&&(drag||hit(...xy(e))))e.stopPropagation()},true);
-mw.addEventListener('dblclick',e=>{if(tool==='cursor'&&hit(...xy(e)))e.stopPropagation()},true);
+mw.addEventListener('dblclick',e=>{if(tool==='cursor'&&hit(...xy(e)))e.stopPropagation();else if(tool==='cursor'&&onCandle(...xy(e))){e.stopPropagation();openCandleSet()}},true);
+function onCandle(x,y){
+  if(x>PW||y>PH||!bars.length||S.type!=='candle')return false;
+  const l=ts.coordinateToLogical(x);if(l==null)return false;const i=Math.round(l);const b=bars[i];if(!b)return false;
+  const yh=Y(b.high),yl=Y(b.low);if(yh==null||yl==null)return false;
+  return y>=Math.min(yh,yl)-8&&y<=Math.max(yh,yl)+8;
+}
+function openCandleSet(){
+  $('#set').hidden=false;const h=$('#upC').closest('.ccol');
+  setTimeout(()=>{try{h.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}$('#set').classList.add('flash');setTimeout(()=>$('#set').classList.remove('flash'),1300)},60);
+}
+let cTap={t:0,x:0,y:0};
+mw.addEventListener('pointerup',e=>{
+  if(e.pointerType==='mouse'||tool!=='cursor'||drag)return;
+  const[x,y]=xy(e),n=Date.now();
+  if(n-cTap.t<350&&Math.hypot(x-cTap.x,y-cTap.y)<24&&!hit(x,y,true)&&onCandle(x,y)){cTap={t:0,x:0,y:0};e.stopPropagation();openCandleSet();return}
+  cTap={t:n,x,y};
+},true);
 mw.addEventListener('touchmove',e=>{if(drag){e.stopPropagation();if(e.cancelable)e.preventDefault()}},{capture:true,passive:false});
 $('#dt').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool===tool&&tool!=='cursor'?'cursor':b.dataset.tool)};
 $('#sw').onclick=e=>{const b=e.target.closest('[data-c]');if(b&&sel){sel.c=b.dataset.c;saveD();updSel()}};
@@ -1959,15 +1984,18 @@ function applyTheme(){
   document.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th===S.theme));
 }
 $('#themes').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;S.theme=b.dataset.th;save();applyTheme();if(typeof renderToolbar==='function')renderToolbar()};
+const candleOpts=()=>({upColor:S.upC,downColor:S.dnC,wickUpColor:S.bord?S.bUpC:S.upC,wickDownColor:S.bord?S.bDnC:S.dnC,borderVisible:!!S.bord,borderUpColor:S.bUpC,borderDownColor:S.bDnC});
 function applyColors(){
   document.documentElement.style.setProperty('--up',S.upC);document.documentElement.style.setProperty('--down',S.dnC);
-  $('#upC').value=S.upC;$('#dnC').value=S.dnC;
+  $('#upC').value=S.upC;$('#dnC').value=S.dnC;$('#bUpC').value=S.bUpC;$('#bDnC').value=S.bDnC;$('#bordOn').checked=!!S.bord;$('#bcol').classList.toggle('off',!S.bord);
   if(bars.length){recalc();applyView()}
   if(typeof mpRestyle==='function')mpRestyle();
 }
-const CPRE=[['#26a69a','#ef5350'],['#089981','#f23645'],['#22c55e','#ef4444'],['#2962ff','#ff9800'],['#9598a1','#131722']];
-$('#cpre').innerHTML=CPRE.map(([u,d],i)=>`<button data-cp="${i}" aria-label="${u} / ${d}"><i style="background:${u}"></i><i style="background:${d}"></i></button>`).join('');
-$('#cpre').onclick=e=>{const b=e.target.closest('[data-cp]');if(!b)return;[S.upC,S.dnC]=CPRE[+b.dataset.cp];save();applyColors()};
+const CPRE=[['#26a69a','#ef5350'],['#089981','#f23645'],['#22c55e','#ef4444'],['#2962ff','#ff9800'],['#9598a1','#131722'],['#ffffff','#131722','#787b86','#787b86'],['#ffffff','#ef5350','#787b86','#ef5350']];
+$('#cpre').innerHTML=CPRE.map(([u,d],i)=>`<button data-cp="${i}" aria-label="${u} / ${d}"><i style="background:${u};outline:1px solid #78839666"></i><i style="background:${d};outline:1px solid #78839666"></i></button>`).join('');
+$('#cpre').onclick=e=>{const b=e.target.closest('[data-cp]');if(!b)return;const q=CPRE[+b.dataset.cp];[S.upC,S.dnC]=q;if(q[2]){S.bord=true;S.bUpC=q[2];S.bDnC=q[3]}else{S.bord=false;S.bUpC=q[0];S.bDnC=q[1]}save();applyColors()};
+$('#bordOn').onchange=e=>{S.bord=e.target.checked;save();applyColors()};
+$('#bUpC').oninput=e=>{S.bUpC=e.target.value;save();applyColors()};$('#bDnC').oninput=e=>{S.bDnC=e.target.value;save();applyColors()};
 $('#upC').oninput=e=>{S.upC=e.target.value;save();applyColors()};$('#dnC').oninput=e=>{S.dnC=e.target.value;save();applyColors()};
 const TZS=['','UTC','Europe/Kyiv','Europe/London','Europe/Berlin','Europe/Warsaw','Europe/Istanbul','America/New_York','America/Chicago','America/Los_Angeles','America/Sao_Paulo','Asia/Dubai','Asia/Kolkata','Asia/Shanghai','Asia/Tokyo','Australia/Sydney'];
 function tzOff(z){try{const d=new Date(),f=new Intl.DateTimeFormat('en-US',{timeZone:z||undefined,timeZoneName:'shortOffset'}).formatToParts(d).find(p=>p.type==='timeZoneName');return(f?f.value:'').replace('GMT','UTC')||'UTC'}catch(e){return''}}
@@ -2092,7 +2120,7 @@ function mkPane(i){
 function mpStyle(p){
   const t=THEMES[S.theme]||THEMES.dark;p.ch.applyOptions({theme:t,localization:{timeZone:S.tz||undefined,locale:LANGS[LI][2]}});
   const cd=S.type==='candle';
-  p.cs.applyOptions({visible:cd,upColor:S.upC,downColor:S.dnC,wickUpColor:S.upC,wickDownColor:S.dnC});p.ls.applyOptions({visible:!cd});
+  p.cs.applyOptions({visible:cd,...candleOpts()});p.ls.applyOptions({visible:!cd});
   p.el.querySelector('.msw').title=p.el.querySelector('.msw').ariaLabel=tx('swap');p.el.querySelector('.mt').title=tx('mTf');
   mpHead(p);
 }
