@@ -56,8 +56,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .seg button.on{background:var(--acc);color:#fff}
 .tfw{position:relative}
 #tfb{width:38px;height:44px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-size:12px!important;background:var(--acc);color:#fff;border:0;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-#tfm{position:fixed;top:0;left:0;z-index:20;width:112px;max-height:260px;overflow-y:auto;scroll-snap-type:y mandatory;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45)}#tfm[hidden]{display:none}
-#tfm button{display:block;width:100%;height:44px;border:0;background:none;color:var(--ink);font-size:15px;cursor:pointer;scroll-snap-align:start}#tfm button.on{color:var(--accT);font-weight:600}#tfm button:hover{background:var(--hov)}
+#tfm{position:fixed;top:0;left:0;z-index:30;width:140px;max-height:260px;overflow-y:auto;scroll-snap-type:y mandatory;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45)}#tfm[hidden]{display:none}
+#tfm .tff{position:absolute;right:0;top:0;bottom:0;width:40px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:17px}#tfm .tff.on{color:#f5c518}
+#tfm button{position:relative;padding-right:30px;display:block;width:100%;height:44px;border:0;background:none;color:var(--ink);font-size:15px;cursor:pointer;scroll-snap-align:start}#tfm button.on{color:var(--accT);font-weight:600}#tfm button:hover{background:var(--hov)}
 .indb{height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer;font-size:14px;font-weight:500}.indb:hover{background:var(--hov)}
 .gear{width:40px;height:40px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:8px;display:grid;place-items:center;cursor:pointer}.gear:hover{color:var(--ink)}
 .status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
@@ -2074,10 +2075,11 @@ function bsCommit(){const p=bsPend;bsPend=null;if(p&&p!==S.sym)pick(p);else bnUp
 $('#bnS').style.touchAction='none';
 $('#bnS').addEventListener('pointerdown',e=>{bsY=e.clientY;bsMoved=false;try{$('#bnS').setPointerCapture(e.pointerId)}catch(err){}});
 $('#bnS').addEventListener('pointermove',e=>{if(bsY==null)return;const d=e.clientY-bsY;if(Math.abs(d)>=22){if(!bsMoved)$('#favp').hidden=true;bsStep(d>0?1:-1);bsY=e.clientY;bsMoved=true}});   // drag down = next favourite, up = previous; it spins like the TF button
-$('#bnS').addEventListener('pointerup',()=>{if(bsY==null)return;bsY=null;if(bsMoved){bsSkip=Date.now();bsCommit()}});
+$('#bnS').addEventListener('pointerup',e=>{if(bsY==null)return;bsY=null;if(bsMoved){bsSkip=Date.now();bsCommit()}else if(e.pointerType!=='mouse'){bsSkip=Date.now();bsFav()}});
 $('#bnS').addEventListener('pointercancel',()=>{bsY=null;if(bsMoved)bsCommit()});
 let bsWheel=0,bsWT;$('#bnS').addEventListener('wheel',e=>{e.preventDefault();const t=Date.now();if(t-bsWheel<120)return;bsWheel=t;bsStep(e.deltaY>0?1:-1);clearTimeout(bsWT);bsWT=setTimeout(bsCommit,400)},{passive:false});
-$('#bnS').onclick=e=>{e.stopPropagation();if(Date.now()-bsSkip<500)return;const f=$('#favp');f.hidden=!f.hidden;if(!f.hidden){renderList();nextTo(f,$('#bnS'))}};   // bottom name = favourites, top name = search
+function bsFav(){const f=$('#favp');if(f.parentElement!==document.body)document.body.appendChild(f);f.hidden=!f.hidden;if(!f.hidden){renderList();nextTo(f,$('#bnS'))}}
+$('#bnS').onclick=e=>{e.stopPropagation();if(Date.now()-bsSkip<500)return;bsFav()};   // bottom name = favourites, top name = search
 PHONE.addEventListener?.('change',bnLayout);bnLayout();
 let rpDown=null;
 mw.addEventListener('pointerdown',e=>{if(RP.on&&RP.pick)rpDown=[e.clientX,e.clientY]},true);
@@ -2140,9 +2142,11 @@ $('#key').value=S.tdKey||'';
 const TFK=Object.keys(TF);
 const tfName=k=>{const u=tx('tfu'),n=parseInt(k),c=k.slice(-1);return n+u['mhdwM'.indexOf(c)]};
 let tfT=0,tfPend=null;
-function updTf(){$('#tfl').textContent=tfName(tfPend||S.tf);$('#tfm').innerHTML=TFK.map(k=>`<button data-tf="${k}" class="${k===(tfPend||S.tf)?'on':''}">${tfName(k)}</button>`).join('')}
+if(!Array.isArray(S.tfFav))S.tfFav=['1m','5m','15m','1h','4h','1d'].filter(k=>TF[k]);
+const tfRing=()=>{const f=TFK.filter(k=>S.tfFav.includes(k));return f.length>1?f:TFK};
+function updTf(){$('#tfl').textContent=tfName(tfPend||S.tf);$('#tfm').innerHTML=TFK.map(k=>{const f=S.tfFav.includes(k);return `<button data-tf="${k}" class="${k===(tfPend||S.tf)?'on':''}">${tfName(k)}<span class="tff${f?' on':''}" data-tff="${k}" role="button" aria-label="${tx(f?'favDel':'favAdd')}">${f?'★':'☆'}</span></button>`}).join('')}
 let tfoT=0;function showTfo(k){const o=$('#tfo');o.textContent=tfName(k);o.classList.add('show');clearTimeout(tfoT);tfoT=setTimeout(()=>o.classList.remove('show'),700)}
-function stepTf(d){const L=TFK.length,i=TFK.indexOf(tfPend||S.tf),n=i<0?0:((i+d)%L+L)%L;if(TFK[n]===(tfPend||S.tf)){showTfo(TFK[n]);return}tfPend=TFK[n];updTf();showTfo(tfPend);clearTimeout(tfT);tfT=setTimeout(commitTf,350)}
+function stepTf(d){const R=tfRing(),L=R.length,cur=tfPend||S.tf;const i=R.indexOf(cur),p=TFK.indexOf(cur);let n;if(i>=0)n=((i+d)%L+L)%L;else if(d>0){n=R.findIndex(k=>TFK.indexOf(k)>p);if(n<0)n=0}else{n=L-1;while(n>0&&TFK.indexOf(R[n])>p)n--;if(TFK.indexOf(R[n])>p)n=L-1}if(R[n]===cur){showTfo(R[n]);return}tfPend=R[n];updTf();showTfo(tfPend);clearTimeout(tfT);tfT=setTimeout(commitTf,350)}
 function commitTf(){clearTimeout(tfT);if(tfPend&&tfPend!==S.tf){S.tf=tfPend;tfPend=null;load(S.sym)}else{tfPend=null;updTf()}}
 let wheelAt=0;
 $('#tfb').addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelAt<120)return;wheelAt=now;stepTf(e.deltaY>0?1:-1)},{passive:false});
@@ -2151,12 +2155,12 @@ $('#tfb').addEventListener('pointerdown',e=>{tfY=e.clientY;tfMoved=false;try{$('
 $('#tfb').addEventListener('pointermove',e=>{if(tfY==null)return;const d=e.clientY-tfY;if(Math.abs(d)>=22){stepTf(d>0?1:-1);tfY=e.clientY;tfMoved=true}});
 const nextTo=(el,btn)=>{const r=btn.getBoundingClientRect();if(btn.closest('#bnav')){el.style.left=Math.max(6,Math.min(innerWidth-el.offsetWidth-6,r.left))+'px';el.style.top=Math.max(6,r.top-el.offsetHeight-8)+'px';return}el.style.left=(r.right+6)+'px';el.style.top=Math.max(6,Math.min(innerHeight-el.offsetHeight-6,r.top))+'px'};
 let tfSkip=0;
-function tfToggle(){const m=$('#tfm');m.hidden=!m.hidden;if(!m.hidden){updTf();nextTo(m,$('#tfb'));updTf();m.querySelector('.on')?.scrollIntoView({block:'nearest'})}}
-$('#tfb').addEventListener('pointerup',()=>{if(tfY==null)return;tfY=null;if(tfMoved){tfSkip=Date.now();commitTf()}});
+function tfToggle(){const m=$('#tfm');if(m.parentElement!==document.body)document.body.appendChild(m);m.hidden=!m.hidden;if(!m.hidden){updTf();nextTo(m,$('#tfb'));updTf();m.querySelector('.on')?.scrollIntoView({block:'nearest'})}}
+$('#tfb').addEventListener('pointerup',e=>{if(tfY==null)return;tfY=null;if(tfMoved){tfSkip=Date.now();commitTf()}else if(e.pointerType!=='mouse'){tfSkip=Date.now();tfToggle()}});
 $('#tfb').addEventListener('click',e=>{e.stopPropagation();if(Date.now()-tfSkip<500)return;tfToggle()});   // a tap opens the list, a swipe steps
 $('#tfb').addEventListener('pointercancel',()=>{tfY=null;commitTf()});
 $('#tfb').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();stepTf(1)}else if(e.key==='ArrowUp'){e.preventDefault();stepTf(-1)}});
-$('#tfm').onclick=e=>{const b=e.target.closest('[data-tf]');if(!b)return;$('#tfm').hidden=true;tfPend=b.dataset.tf;commitTf()};
+$('#tfm').onclick=e=>{const st=e.target.closest('[data-tff]');if(st){e.stopPropagation();const k=st.dataset.tff;S.tfFav=S.tfFav.includes(k)?S.tfFav.filter(x=>x!==k):[...S.tfFav,k];save();const sc=$('#tfm').scrollTop;updTf();$('#tfm').scrollTop=sc;return}const b=e.target.closest('[data-tf]');if(!b)return;$('#tfm').hidden=true;tfPend=b.dataset.tf;commitTf()};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#lyp')&&!e.target.closest('#lyb'))$('#lyp').hidden=true;if(!e.target.closest('.tfw')&&!e.target.closest('#tfm'))$('#tfm').hidden=true;if(!e.target.closest('#favp')&&!e.target.closest('#favl')&&!e.target.closest('#bnS'))$('#favp').hidden=true});
 $('#favl').onclick=()=>{const f=$('#favp');f.hidden=!f.hidden;if(!f.hidden){renderList();nextTo(f,$('#favl'))}};
 $('#types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.type=b.dataset.t;save();applyView()};
