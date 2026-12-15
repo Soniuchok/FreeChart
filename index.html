@@ -2686,7 +2686,7 @@ $('#snb').onclick=async()=>{
 // --- server: Telegram alerts, sync (stage 3)
 const UID=(()=>{try{let u=localStorage.getItem('fc_uid');if(!u||u.length<16){const a=new Uint8Array(18);crypto.getRandomValues(a);u='d'+Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('fc_uid',u)}return u}catch(e){return 'd'+rnd36()+rnd36()+rnd36()}})();
 let tgMe=null,tgWaitT=null,syncT=null,syncApplying=false,syncBusy=false;
-const SYNC_KEYS=['fav','lays','ifav','dfav','ip','ind','mp','lay','upC','dnC','theme','tz','lang','type','magnet','cmp','subH','fbPos'];
+const SYNC_KEYS=['fav','lays','ifav','dfav','ip','ind','mp','lay','upC','dnC','theme','tz','lang','type','magnet','cmp','subH','fbPos','tfFav','calc','bord','bUpC','bDnC'];
 const lts=()=>+(localStorage.getItem('fc_sync_ts')||0),setLts=t=>{try{localStorage.setItem('fc_sync_ts',String(t))}catch(e){}};
 async function api(method,path,body){
   const r=await fetch(API+path,{method,headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
@@ -2748,13 +2748,21 @@ async function alertsPull(){
   if(ch){saveA();renderAlerts();redrawLines()}
 }
 // sync
+function mergeSync(a,b){
+  const s={...(a.s||{})},bs=b.s||{},uni=(x,y)=>[...new Set([...(Array.isArray(x)?x:[]),...(Array.isArray(y)?y:[])])];
+  ['fav','ifav','dfav','tfFav'].forEach(k=>{if(k in s||k in bs)s[k]=uni(s[k],bs[k])});
+  const d={},A=a.draw||{},B=b.draw||{};new Set([...Object.keys(A),...Object.keys(B)]).forEach(k=>{const seen=new Set(),o=[];[...(A[k]||[]),...(B[k]||[])].forEach(x=>{const j=JSON.stringify(x);if(!seen.has(j)){seen.add(j);o.push(x)}});d[k]=o});
+  return{s,draw:d}}
 function syncData(){const s={};SYNC_KEYS.forEach(k=>{if(S[k]!==undefined)s[k]=S[k]});return{s,draw:D}}
 window.fcDirty=()=>{if(syncApplying||!linked())return;setLts(Date.now());clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),3000)};
 async function syncNow(force){
   if(!linked()||syncBusy)return;syncBusy=true;
   try{
     const r=await api('GET','/api/sync?uid='+UID),L=lts();
-    if(r.data&&r.ts>L)applySync(r);
+    if(r.data&&r.ts>L){
+      // first sign-in on this browser while it already holds its own drawings: merge both sides instead of replacing local work
+      if(!L&&Object.values(D).some(a=>Array.isArray(a)&&a.length)){const m=mergeSync(r.data,syncData()),t=Date.now();applySync({ts:t,data:m});setLts(t);await api('PUT','/api/sync',{uid:UID,ts:t,data:syncData(),force:true})}
+      else applySync(r)}
     else if(L>r.ts||force&&!r.data){if(!L)setLts(Date.now());const p=await api('PUT','/api/sync',{uid:UID,ts:lts(),data:syncData()});if(p.newer)applySync(p)}
   }catch(e){}finally{syncBusy=false}
 }
