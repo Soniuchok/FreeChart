@@ -1395,21 +1395,24 @@ requestAnimationFrame(render);
 function posTags(w){
   const L=cur().filter(d=>d.type==='long'||d.type==='short');if(!L.length)return;
   const aw=w-PW;if(aw<20)return;
-  const lb=bars[bars.length-1],lp=lb?Y(lb.close):null;
-  ctx.save();ctx.font='11px system-ui,-apple-system,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+  const lb=bars[bars.length-1],lp=lb?Y(lb.close):null,H=19,T=[];
   L.forEach(d=>{
     if(X(d.pts[0].t)==null&&X(d.pts[1].t)==null)return;
     [[d.pts[1].p,d.cu||'#26a69a'],[d.pts[0].p,'#5d6577'],[d.pts[2].p,d.cd||'#ef5350']].forEach(([p,c])=>{
-      const y=Y(p);if(y==null||y<8||y>PH-8)return;
-      ctx.fillStyle=c;ctx.fillRect(PW+1,Math.round(y-9),aw-2,18);ctx.fillStyle='#fff';ctx.fillText(fmt(p),PW+aw/2,y+.5);
-    });
+      const y=Y(p);if(y==null||y<-H||y>PH+H)return;T.push({y,t:fmt(p),c})});
   });
-  // live price always on top
-  if(lb&&lp!=null&&lp>=0&&lp<=PH){
-    const up=lb.close>=lb.open,c=S.type==='candle'?(up?S.upC:S.dnC):'#2962ff';
-    ctx.fillStyle=c;ctx.fillRect(PW+1,Math.round(lp-10),aw-2,20);
-    ctx.fillStyle='#fff';ctx.font='bold 12px system-ui,-apple-system,sans-serif';ctx.fillText(lb.close.toFixed(precOf(lb.close,S.sym)),PW+aw/2,lp+.5);
-  }
+  if(!T.length)return;
+  let live=null;
+  if(lb&&lp!=null&&lp>=0&&lp<=PH){const up=lb.close>=lb.open;live={y:lp,t:lb.close.toFixed(precOf(lb.close,S.sym)),c:S.type==='candle'?(up?S.upC:S.dnC):'#2962ff',live:1};T.push(live)}
+  // stack tags so none overlap: the live price keeps its place, the others step aside
+  T.sort((a,b)=>a.y-b.y||(a.live?-1:1));
+  const k=live?T.indexOf(live):-1;
+  if(k>=0){for(let i=k-1;i>=0;i--)T[i].y=Math.min(T[i].y,T[i+1].y-H);for(let i=k+1;i<T.length;i++)T[i].y=Math.max(T[i].y,T[i-1].y+H)}
+  else for(let i=1;i<T.length;i++)T[i].y=Math.max(T[i].y,T[i-1].y+H);
+  ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';
+  T.forEach(g=>{if(g.y<-10||g.y>PH+10)return;
+    ctx.fillStyle=g.c;ctx.fillRect(PW+1,Math.round(g.y-9),aw-2,18);
+    ctx.fillStyle='#fff';ctx.font=(g.live?'bold ':'')+'11px system-ui,-apple-system,sans-serif';ctx.fillText(g.t,PW+aw/2,g.y+.5)});
   ctx.restore();
 }
 function segD(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((px-a.x)*dx+(py-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a.x-t*dx,py-a.y-t*dy)}
