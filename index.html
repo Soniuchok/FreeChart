@@ -289,6 +289,9 @@ body{display:flex;flex-direction:column;height:100dvh}
 #shp[hidden]{display:none}
 #trl a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
 #trl a:hover{background:var(--sel)}#trl a small{color:var(--mute);font-weight:400}
+.strl{border:1px solid var(--line);border-radius:12px;overflow:hidden}.strl a{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}.strl a:last-child{border-bottom:0}.strl a small{color:var(--mute);font-weight:400}.strl .fph{padding:8px 14px 2px}
+body.phone .hend #trb{display:none!important}
+body.phone header.top{display:none!important}body.phone #fbar{display:none!important}
 
 #lyp{position:fixed;z-index:25;width:min(320px,calc(100vw - 60px));max-height:min(70vh,520px);overflow-y:auto;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 0}
 #lyp[hidden]{display:none}
@@ -381,6 +384,7 @@ body.fs .top{display:none!important}
 <div id="set" hidden role="dialog" aria-modal="true" aria-labelledby="seth"><div class="sp">
   <h3 id="seth" data-i18n="settings">Налаштування</h3>
   <p class="note" id="note" hidden data-i18n="note"></p>
+  <div id="strd" hidden><h4 data-i18n="trade">Торгувати</h4><div id="strl" class="strl"></div></div>
   <h4 data-i18n="lang">Мова</h4><div id="langs"></div>
   <h4 data-i18n="theme">Тема</h4>
   <div class="seg sseg" id="themes"><button data-th="dark" data-i18n="dark">Темна</button><button data-th="light" data-i18n="light">Світла</button></div>
@@ -2060,7 +2064,7 @@ const PHONE=matchMedia('(max-width:700px)');
 let bnHome=null;
 function bnLayout(){
   const box=$('#bnin'),on=PHONE.matches;
-  const ids=['.tfw','drb','indb','undo','mag','rpbtn','fsb','snb','shb','layb','lyb'];
+  const ids=['.tfw','drb','indb','undo','mag','rpbtn','fsb','snb','shb','layb','lyb','gear'];
   if(!bnHome){bnHome=ids.map(k=>{const el=k[0]==='.'?$(k):$('#'+k);return{el,p:el.parentNode,n:el.nextSibling}})}
   if(on){bnHome.forEach((h,i)=>{if(i===1)box.appendChild(Object.assign(document.createElement('span'),{className:'bsep'}));box.appendChild(h.el)})}
   else{box.querySelectorAll('.bsep').forEach(x=>x.remove());[...bnHome].reverse().forEach(h=>h.p.insertBefore(h.el,h.n&&h.n.parentNode===h.p?h.n:null))}
@@ -2610,9 +2614,12 @@ const okU=x=>/^https:\/\//.test(x.u);
 const refFor=s=>(REF[isSt(s)?'st':isFx(s)||isIx(s)?'fx':'cr']||[]).filter(okU);
 const propFor=s=>isFx(s)||isIx(s)?(REF.prop||[]).filter(okU):[];
 function updTrade(){$('#trb').hidden=!(refFor(S.sym).length+propFor(S.sym).length)}
+function tradeHtml(){const li=x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`,pr=propFor(S.sym);
+  return refFor(S.sym).map(li).join('')+(pr.length?`<div class="fph" style="margin-top:6px">${esc(tx('propFirms'))}</div>`+pr.map(li).join(''):'')}
+function updSetTrade(){const on=document.body.classList.contains('phone')&&!$('#trb').hidden;$('#strd').hidden=!on;if(on)$('#strl').innerHTML=tradeHtml()}
+$('#strl').addEventListener('click',e=>{const a=e.target.closest('a');if(a)try{if(window.dataLayer)dataLayer.push({event:'ref_click',broker:a.textContent,symbol:S.sym});if(window.gtag)gtag('event','trade_click',{symbol:S.sym})}catch(err){}});
 $('#trb').onclick=()=>{const f=$('#trp');f.hidden=!f.hidden;if(f.hidden)return;
-  const li=x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener sponsored">${esc(x.n)}<small>↗</small></a>`,pr=propFor(S.sym);
-  $('#trl').innerHTML=refFor(S.sym).map(li).join('')+(pr.length?`<div class="fph" style="margin-top:6px">${esc(tx('propFirms'))}</div>`+pr.map(li).join(''):'');
+  $('#trl').innerHTML=tradeHtml();
   const r=$('#trb').getBoundingClientRect();f.style.left=Math.max(8,Math.min(innerWidth-f.offsetWidth-8,r.right-f.offsetWidth))+'px';f.style.top=(r.bottom+6)+'px';
   try{if(window.gtag)gtag('event','trade_click',{symbol:S.sym})}catch(e){}};
 $('#trl').addEventListener('click',e=>{const a=e.target.closest('a');if(a)try{if(window.dataLayer)dataLayer.push({event:'ref_click',broker:a.textContent,symbol:S.sym})}catch(err){}});
@@ -2688,7 +2695,7 @@ addEventListener('resize',()=>{if(!$('#tour').hidden)tourShow()});
 addEventListener('keydown',e=>{if($('#tour').hidden)return;if(e.key==='Escape')tourEnd();else if(e.key==='ArrowRight'||e.key==='Enter')$('#tourNext').click();else if(e.key==='ArrowLeft')$('#tourPrev').click()});
 setTimeout(()=>{let seen=null;try{seen=localStorage.getItem('fc_tour')}catch(e){}if(!seen&&$('#set').hidden&&$('#symp').hidden)tourStart()},1800);
 $('#layb').onclick=()=>{S.lay=S.lay===1?2:S.lay===2?4:1;save();applyLayout();toast(tx('layN',{n:S.lay}))};
-$('#gear').onclick=$('#st').onclick=()=>{$('#set').hidden=false;$('#setx').focus()};
+$('#gear').onclick=$('#st').onclick=()=>{try{updSetTrade()}catch(e){}$('#set').hidden=false;$('#setx').focus({preventScroll:true});const sp=$('#set .sp');if(sp)sp.scrollTop=0;$('#set').scrollTop=0};
 $('#setx').onclick=()=>{$('#set').hidden=true};
 $('#set').addEventListener('click',e=>{if(e.target.id==='set')$('#set').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#set').hidden=true});
