@@ -214,7 +214,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .ip input[type=checkbox]{width:20px;height:20px}
 .ip .rs{justify-self:start;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:13px}
 .ip .hint{font-size:12px;color:var(--mute)}
-#set{position:fixed;inset:0;background:rgba(5,8,12,.6);display:grid;place-items:center;z-index:30;padding:16px}#set[hidden]{display:none}
+#set,#cset{position:fixed;inset:0;background:rgba(5,8,12,.6);display:grid;place-items:center;z-index:30;padding:16px}#set[hidden],#cset[hidden]{display:none}
 .sp{width:min(420px,100%);max-height:90vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .sp h3{margin:0 0 14px;font-size:19px}.sp h4{margin:16px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
 #langs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -318,7 +318,7 @@ body.fs .top{display:none!important}
 .ccol input,.ip input[type=color]{width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer}
 .cpre{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.cpre button{min-width:40px}
 .bchk{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font-size:14px;cursor:pointer}.bchk input{width:20px;height:20px;accent-color:var(--acc)}
-#bcol.off{opacity:.45}#set.flash .ccol,#set.flash .cpre{animation:fcFlash 1.2s}@keyframes fcFlash{0%,60%{box-shadow:0 0 0 2px var(--acc);border-radius:8px}100%{box-shadow:none}}.cpre button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}.cpre i{width:12px;height:16px;border-radius:2px;display:block}
+#bcol.off{opacity:.45}.cpre button{flex:1;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}.cpre i{width:12px;height:16px;border-radius:2px;display:block}
 .sel{width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:15px}
 .info{position:absolute;top:6px;left:8px;right:72px;z-index:4;pointer-events:none;padding:0!important;gap:0 10px!important;align-items:center;flex-wrap:wrap}
 .info .sym{font-size:15px;font-weight:600}.info .px{font-size:18px}.info .chg{font-size:13px}
@@ -327,7 +327,7 @@ body.fs .top{display:none!important}
 .info #cmpb{pointer-events:auto;width:30px;height:30px;margin:0 -4px 0 -2px;display:grid;place-items:center;border:0;background:none;color:var(--mute);cursor:pointer}.info #cmpb:hover{color:var(--ink)}
 .info .ohlc{flex-basis:100%;font-size:11px;flex-wrap:wrap;overflow:hidden;gap:0 10px;margin-top:2px;opacity:.9}
 @media(max-width:600px){.info .sym{font-size:14px}.info .px{font-size:16px}.info .ohlc{font-size:10.5px}}
-#setx{margin-top:18px;width:100%;height:44px;border:0;border-radius:8px;background:var(--line);cursor:pointer;font-weight:500}
+#setx,#csetx{margin-top:18px;width:100%;height:44px;border:0;border-radius:8px;background:var(--line);cursor:pointer;font-weight:500}
 </style>
 <div id="symp" hidden role="dialog" aria-modal="true" aria-labelledby="symh"><div class="sp ipp">
   <div class="iph"><h3 id="symh" data-i18n="symSearch">Пошук пари</h3><button id="symx" class="gear" data-i18n-t="close">✕</button></div>
@@ -358,13 +358,6 @@ body.fs .top{display:none!important}
   <h4 data-i18n="lang">Мова</h4><div id="langs"></div>
   <h4 data-i18n="theme">Тема</h4>
   <div class="seg sseg" id="themes"><button data-th="dark" data-i18n="dark">Темна</button><button data-th="light" data-i18n="light">Світла</button></div>
-  <h4 data-i18n="chartType">Вигляд графіка</h4>
-  <div class="seg sseg" id="types"><button data-t="candle" data-i18n="candles">Свічки</button><button data-t="line" data-i18n="line">Лінія</button></div>
-  <h4 data-i18n="candleColors">Кольори свічок</h4>
-  <div class="ccol"><label><input type="color" id="upC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="dnC"><span data-i18n="downCol">Падіння</span></label></div>
-  <div class="cpre" id="cpre"></div>
-  <label class="bchk"><input type="checkbox" id="bordOn"><span data-i18n="candleBorder">Контур свічок</span></label>
-  <div class="ccol" id="bcol"><label><input type="color" id="bUpC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="bDnC"><span data-i18n="downCol">Падіння</span></label></div>
   <h4 data-i18n="timezone">Часовий пояс</h4>
   <select id="tzs" class="sel"></select>
   <h4 data-i18n="fxTitle" id="fxh">Форекс у реальному часі</h4>
@@ -384,6 +377,17 @@ body.fs .top{display:none!important}
   <h4 data-i18n="support">Підтримка</h4><div id="sup"></div>
   <h4 data-i18n="about">Про сайт</h4><p class="abt">FreeChart © 2026</p><p class="abt" style="font-size:13px;margin-top:4px"><a href="grafiky.html">Графіки онлайн</a> · <a href="charts.html">Live charts</a></p><p class="abt" data-i18n="disclaimer" style="font-size:12px;color:var(--mute);margin-top:4px"></p>
   <button id="setx" data-i18n="close">Закрити</button>
+</div></div>
+<div id="cset" hidden role="dialog" aria-modal="true" aria-labelledby="cseth"><div class="sp">
+  <h3 id="cseth" data-i18n="candleSet">Налаштування свічок</h3>
+  <h4 data-i18n="chartType">Вигляд графіка</h4>
+  <div class="seg sseg" id="types"><button data-t="candle" data-i18n="candles">Свічки</button><button data-t="line" data-i18n="line">Лінія</button></div>
+  <h4 data-i18n="candleColors" style="margin-top:6px">Кольори свічок</h4>
+  <div class="ccol"><label><input type="color" id="upC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="dnC"><span data-i18n="downCol">Падіння</span></label></div>
+  <div class="cpre" id="cpre"></div>
+  <label class="bchk"><input type="checkbox" id="bordOn"><span data-i18n="candleBorder">Контур свічок</span></label>
+  <div class="ccol" id="bcol"><label><input type="color" id="bUpC"><span data-i18n="upCol">Зростання</span></label><label><input type="color" id="bDnC"><span data-i18n="downCol">Падіння</span></label></div>
+  <button id="csetx" class="setx" data-i18n="close">Закрити</button>
 </div></div>
 
 <script>
@@ -701,6 +705,7 @@ magStrong:['Магніт: сильний — завжди прилипає до 
 theme:['Тема','Theme','Тема','Motyw','Design','Tema','Thème','Tema','Tema','主题'],
 dark:['Темна','Dark','Тёмная','Ciemny','Dunkel','Oscuro','Sombre','Escuro','Koyu','深色'],
 light:['Світла','Light','Светлая','Jasny','Hell','Claro','Clair','Claro','Açık','浅色'],
+candleSet:['Налаштування свічок','Candle settings','Настройки свечей','Ustawienia świec','Kerzeneinstellungen','Ajustes de velas','Réglages des bougies','Definições das velas','Mum ayarları','K线设置'],
 candleBorder:['Контур свічок','Candle outline','Контур свечей','Obramowanie świec','Kerzenrahmen','Contorno de velas','Contour des bougies','Contorno das velas','Mum kenarlığı','K线边框'],
 dblCandle:['Двічі торкнись свічки — відкриються її налаштування','Double-tap a candle to open its settings','Дважды коснись свечи — откроются её настройки','Stuknij dwa razy świecę, aby otworzyć ustawienia','Doppeltippe eine Kerze für ihre Einstellungen','Toca dos veces una vela para abrir sus ajustes','Touchez deux fois une bougie pour ses réglages','Toque duas vezes numa vela para abrir as definições','Ayarlar için muma iki kez dokun','双击K线打开设置'],
 candleColors:['Кольори свічок','Candle colors','Цвета свечей','Kolory świec','Kerzenfarben','Colores de velas','Couleurs des bougies','Cores das velas','Mum renkleri','K线颜色'],
@@ -1694,15 +1699,16 @@ mw.addEventListener('touchstart',grab,{capture:true,passive:false});
 mw.addEventListener('mousedown',e=>{if(tool==='cursor'&&(drag||hit(...xy(e))))e.stopPropagation()},true);
 mw.addEventListener('dblclick',e=>{if(tool==='cursor'&&hit(...xy(e)))e.stopPropagation();else if(tool==='cursor'&&onCandle(...xy(e))){e.stopPropagation();openCandleSet()}},true);
 function onCandle(x,y){
-  if(x>PW||y>PH||!bars.length||S.type!=='candle')return false;
+  if(x>PW||y>PH||!bars.length)return false;
   const l=ts.coordinateToLogical(x);if(l==null)return false;const i=Math.round(l);const b=bars[i];if(!b)return false;
+  if(S.type!=='candle'){const yc=Y(b.close);return yc!=null&&Math.abs(y-yc)<16}
   const yh=Y(b.high),yl=Y(b.low);if(yh==null||yl==null)return false;
   return y>=Math.min(yh,yl)-8&&y<=Math.max(yh,yl)+8;
 }
-function openCandleSet(){
-  $('#set').hidden=false;const h=$('#upC').closest('.ccol');
-  setTimeout(()=>{try{h.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}$('#set').classList.add('flash');setTimeout(()=>$('#set').classList.remove('flash'),1300)},60);
-}
+function openCandleSet(){$('#cset').hidden=false;$('#csetx').focus()}
+$('#csetx').onclick=()=>{$('#cset').hidden=true};
+$('#cset').addEventListener('click',e=>{if(e.target.id==='cset')$('#cset').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#cset').hidden=true});
 let cTap={t:0,x:0,y:0};
 mw.addEventListener('pointerup',e=>{
   if(e.pointerType==='mouse'||tool!=='cursor'||drag)return;
