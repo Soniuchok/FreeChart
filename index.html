@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>FreeChart — безкоштовні графіки крипти, форексу та акцій онлайн</title>
 <meta name="description" content="FreeChart — безкоштовна альтернатива TradingView: живі графіки Bitcoin, криптовалют, форекс-пар, золота й акцій, 79 інструментів малювання, індикатори RSI, MACD, EMA, Bollinger. Без реєстрації та обмежень.">
 <meta name="keywords" content="графіки, криптовалюта, форекс, біткоїн, трейдинг, TradingView безкоштовно, technical analysis, crypto chart, forex chart">
@@ -291,7 +291,7 @@ body{display:flex;flex-direction:column;height:100dvh}
 #trl a:hover{background:var(--sel)}#trl a small{color:var(--mute);font-weight:400}
 .strl{border:1px solid var(--line);border-radius:12px;overflow:hidden}.strl a{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}.strl a:last-child{border-bottom:0}.strl a small{color:var(--mute);font-weight:400}.strl .fph{padding:8px 14px 2px}
 body.phone .hend #trb{display:none!important}
-body.phone header.top{display:none!important}body.phone #fbar{display:none!important}
+body.phone header.top{display:none!important}html,body{touch-action:manipulation}body.phone{position:fixed;left:0;right:0;top:0;bottom:0;width:100%}body.phone #fbar{display:none!important}
 
 #lyp{position:fixed;z-index:25;width:min(320px,calc(100vw - 60px));max-height:min(70vh,520px);overflow-y:auto;background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px 0}
 #lyp[hidden]{display:none}
@@ -2227,6 +2227,15 @@ function bnUpd(){const a=$('#bnSym');if(a)a.textContent=lbl(S.sym)}
 // header shortcuts go away; the top symbol becomes a plain title and search lives in the bottom bar
 const PHONE=matchMedia('(max-width:700px)');
 let bnHome=null;
+
+// phone: the page itself must never zoom or scroll (pinch / double-tap / rubber-band could push the bottom bar off screen)
+(()=>{
+  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!(e.target.closest&&e.target.closest('canvas')))e.preventDefault()},{passive:false});
+  const meta=document.querySelector('meta[name=viewport]'),fix=()=>{if(window.scrollX||window.scrollY)window.scrollTo(0,0);const v=window.visualViewport;
+    if(v&&Math.abs(v.scale-1)>.01&&meta){const c=meta.content;meta.content=c.replace(/,?maximum-scale=[\d.]+/,'')+',maximum-scale=1.0001';setTimeout(()=>{meta.content=c},50)}};
+  window.addEventListener('scroll',fix,{passive:true});if(window.visualViewport){visualViewport.addEventListener('resize',fix);visualViewport.addEventListener('scroll',fix)}
+  window.addEventListener('orientationchange',()=>setTimeout(fix,300));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(fix,100)})})();
 function bnLayout(){
   const box=$('#bnin'),on=PHONE.matches;
   const ids=['.tfw','drb','indb','undo','mag','rpbtn','fsb','snb','shb','layb','lyb','gear'];
