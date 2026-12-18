@@ -35,6 +35,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans
 button,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#ileg{flex-basis:100%;display:flex;flex-direction:column;align-items:flex-start;gap:1px;margin-top:3px}
+.lg{pointer-events:auto;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:1.25;color:var(--ink);background:none;border:0;padding:2px 4px;margin-left:-4px;border-radius:5px;cursor:pointer;font-family:inherit;max-width:100%;text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
+.lg i{flex:none;width:8px;height:8px;border-radius:50%}
+.lg b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg .lgx{color:var(--mute);font-size:12px;line-height:1;padding:2px 3px;margin-left:1px;opacity:.75}
+.lg:hover{background:color-mix(in srgb,var(--panel) 85%,transparent)}
+#sleg .lg{max-width:none}#sleg{width:max-content;max-width:80%;position:absolute;left:6px;top:4px;z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}
+#sub{position:relative}
 </style>
 <meta property="og:site_name" content="FreeChart">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"FreeChart","alternateName":["FreeChart — безкоштовні графіки","Free Chart"],"url":"https://soniuchok.github.io/FreeChart/"}</script>
@@ -2058,7 +2067,7 @@ async function ecbDaily(a,b){
   return pts.map((x,i)=>{const o=i?pts[i-1].v:x.v;return{time:x.time,open:o,close:x.v,high:Math.max(o,x.v),low:Math.min(o,x.v),volume:0}});
 }
 async function ixSeries(sym,tf,n){
-  if(AGG.ix[tf])return viaAgg('ix',tf,n,(t,m)=>ixSeries(sym,t,m),1000);
+  if(AGG.ix[tf])return viaAgg('ix',tf,n,(t,m)=>ixSeries(sym,t,m),3000);
   if(!API)throw new UserErr(tx('ixNeedSrv'));
   const j=await getJSON(`${API}/api/ix/bars?sym=${encodeURIComponent(sym)}&tf=${tf}&n=${n}`);
   if(!j.bars||!j.bars.length)throw new UserErr(tx('noData',{s:lbl(sym)}));
@@ -2072,7 +2081,8 @@ async function tdSeries(sym,tf,n){
   return j.values.slice().reverse().map(v=>({time:Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000,open:+v.open,high:+v.high,low:+v.low,close:+v.close,volume:+(v.volume||0)}));
 }
 const RP={on:false,pick:false,full:[],t:null,timer:0,speed:1};
-const RPN=()=>RP.on?1000:600;
+// at least ~8 days of history on intraday frames (5m ≈ 2300 bars), never fewer than 600 bars, at most 3000
+const RPN=()=>{const n=Math.min(3000,Math.max(600,Math.ceil(8*86400/(TF[S.tf]||3600))));return RP.on?Math.max(1000,n):n};
 async function fetchBars(){
   if(isIx(S.sym))return ixSeries(S.sym,S.tf,RPN());
   if(isSt(S.sym)){if(!tdOn())throw new UserErr(tx('needKey',{s:lbl(S.sym)}));return tdSeries(S.sym,S.tf,RPN())}
@@ -2086,12 +2096,17 @@ async function fetchBars(){
   return bnSeries(S.sym,S.tf,RPN());
 }
 async function bnKl(sym,tf,n){
-  const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=${Math.min(1000,n)}`);
-  if(r.status===400)throw new UserErr(tx('notFound',{s:sym}));
-  if(!r.ok)throw new Error(r.status);
-  return (await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]}));
+  // Binance gives at most 1000 candles per call: page backwards with endTime until n are collected
+  let out=[],end=null;
+  for(let k=0;k<4&&out.length<n;k++){
+    const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=${Math.min(1000,n-out.length)}${end?'&endTime='+end:''}`);
+    if(r.status===400)throw new UserErr(tx('notFound',{s:sym}));
+    if(!r.ok){if(out.length)break;throw new Error(r.status)}
+    const a=(await r.json()).map(a=>({time:a[0]/1000,open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]}));
+    out=a.concat(out);if(a.length<Math.min(1000,n))break;end=a[0].time*1000-1}
+  return out;
 }
-const bnSeries=(sym,tf,n)=>viaAgg('bn',tf,n,(t,m)=>bnKl(sym,t,m),1000);
+const bnSeries=(sym,tf,n)=>viaAgg('bn',tf,n,(t,m)=>bnKl(sym,t,m),3000);
 // Binance streams lack 6M/12M: follow the monthly candle and fold it into the current bucket
 const bnStream=tf=>AGG.bn[tf]?AGG.bn[tf][0]:tf;
 function foldK(a,tf,m){const b={time:m.t/1000,open:+m.o,high:+m.h,low:+m.l,close:+m.c,volume:+m.v};if(!AGG.bn[tf])return b;
@@ -2236,6 +2251,27 @@ let bnHome=null;
     if(v&&Math.abs(v.scale-1)>.01&&meta){const c=meta.content;meta.content=c.replace(/,?maximum-scale=[\d.]+/,'')+',maximum-scale=1.0001';setTimeout(()=>{meta.content=c},50)}};
   window.addEventListener('scroll',fix,{passive:true});if(window.visualViewport){visualViewport.addEventListener('resize',fix);visualViewport.addEventListener('scroll',fix)}
   window.addEventListener('orientationchange',()=>setTimeout(fix,300));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(fix,100)})})();
+
+// --- on-chart legend of active indicators: tap a name to open its settings, ✕ turns it off
+function legHtml(ids){return ids.map(id=>`<span class="lg" role="button" tabindex="0" data-leg="${id}"><i style="background:${esc(indCol(id))}"></i><b>${esc(IND[id].n(P(id)))}</b><span class="lgx" data-legx="${id}" role="button" aria-label="${esc(tx('del')||'✕')}">✕</span></span>`).join('')}
+function renderLeg(){
+  try{
+    const info=document.querySelector('.info');if(!info)return;
+    let m=$('#ileg');if(!m){m=document.createElement('div');m.id='ileg';info.appendChild(m)}
+    const main=Object.keys(IND).filter(id=>S.ind[id]&&!SUBS.includes(id)&&id!=='sig');m.innerHTML=legHtml(main);
+    const sb=$('#sub');let q=$('#sleg');if(!q){q=document.createElement('div');q.id='sleg';sb.appendChild(q)}
+    q.innerHTML=S.sub&&S.sub!=='none'&&IND[S.sub]&&S.ind[S.sub]?legHtml([S.sub]):'';
+  }catch(e){}
+}
+function openIndCfg(id){
+  openCfg=IND[id]&&IND[id].ps.length?id:null;$('#iq').value='';renderInd();$('#indp').hidden=false;
+  setTimeout(()=>{const r=$('#ilist').querySelector(`[data-ind="${id}"]`);if(r)r.scrollIntoView({block:'start'})},30);
+}
+{document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-legx]');if(x){e.stopPropagation();setInd(x.dataset.legx,false);return}
+  const g=e.target.closest('[data-leg]');if(g){e.stopPropagation();openIndCfg(g.dataset.leg)}},true);
+ const av=applyView;applyView=function(){const r=av.apply(this,arguments);renderLeg();return r};
+}
 function bnLayout(){
   const box=$('#bnin'),on=PHONE.matches;
   const ids=['.tfw','drb','indb','undo','mag','rpbtn','fsb','snb','shb','layb','lyb','gear'];
